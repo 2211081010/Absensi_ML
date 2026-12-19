@@ -9,7 +9,7 @@ Acuan detail: `doc/prd/PRD 2 Backend Web Admin.md` dan `doc/prd/PRD 4 Integrasi 
 - [x] **2.1 Inisialisasi Laravel & paket inti**
   - Target: `backend_web/` (`laravel/sanctum`, `spatie/laravel-permission`, Livewire, Flux, PostgreSQL, `.env.example` dengan `AI_SERVICE_URL` & `INTERNAL_API_TOKEN`, *private storage*).
   - Done: Aplikasi berjalan, koneksi DB sukses, `routes/api.php` dan `routes/web.php` siap.
-- [ ] **2.2 Enums, migrasi & seeder**
+- [x] **2.2 Enums, migrasi & seeder**
   - Target: `app/Enums/`, `database/migrations/`, `database/seeders/`.
   - Done: Tabel `attendance_settings`, `holidays`, `users`, `face_templates`, `face_template_samples`, `attendance_events` (`unique(user_id, date, type)` + `fas_model_version`), `audit_logs`; seeder role, default setting (`10` menit, threshold `0.50/0.30/0.50/0.65`), akun admin awal.
 - [ ] **2.3 Services inti & error standardisasi**

@@ -1,0 +1,13 @@
+<?php
+
+namespace App\Enums;
+
+enum AuditAction: string
+{
+    case INITIAL_ENROLL = 'INITIAL_ENROLL';
+    case RE_ENROLL = 'RE_ENROLL';
+    case TEMPLATE_ROLLBACK = 'TEMPLATE_ROLLBACK';
+    case FACE_DISABLED = 'FACE_DISABLED';
+    case OVERRIDE_APPROVED = 'OVERRIDE_APPROVED';
+    case SETTINGS_UPDATED = 'SETTINGS_UPDATED';
+}

@@ -2,6 +2,11 @@
 
 Catatan kronologis singkat tiap sesi kerja (berguna juga untuk bahan bimbingan skripsi). Tambahkan entri terbaru di bagian atas.
 
+## 2026-12-20 — Task 2.2 Enums, Migrasi Inti, Model & Seeder (`backend_web/`)
+- Membuat 7 Enums (`FaceStatus`, `AttendanceType`, `AttendanceStatus`, `VerificationDecision`, `EnrollMode`, `HolidayType`, `AuditAction`).
+- Membuat 7 migrasi PostgreSQL inti (termasuk `attendance_events` dengan `unique(user_id, date, type)` dan `fas_model_version`) serta melengkapi 7 Model Eloquent.
+- Membuat `RoleSeeder`, `AttendanceSettingSeeder`, dan `AdminUserSeeder`; verifikasi `php artisan migrate:fresh --seed` dan `php artisan test` (**26 passed, 77 assertions**).
+
 ## 2026-12-20 — Task 2.1 Inisialisasi Laravel & Paket Inti (`backend_web/`)
 - Memasang **Laravel Breeze (`livewire` stack)** + `livewire/volt`, membangun aset Vite (`npm run build`), memastikan `User` (`HasApiTokens`, `HasRoles`) & `bootstrap/app.php` tetap utuh, dan memverifikasi `php artisan test` (**26 passed, 77 assertions**).
 - Membuat proyek Laravel 12 (`backend_web/`) dan memasang `laravel/sanctum`, `spatie/laravel-permission`, `livewire/livewire`, serta `livewire/flux`.
