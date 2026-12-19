@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
 
 Route::middleware('guest')->group(function () {
-    // Pembuatan akun karyawan/supervisor hanya dilakukan oleh Admin (sesuai PRD 2 & 4).
+    // Pembuatan akun karyawan/admin hanya dilakukan oleh Admin (sesuai PRD 2 & 4).
     Volt::route('login', 'pages.auth.login')
         ->name('login');
 

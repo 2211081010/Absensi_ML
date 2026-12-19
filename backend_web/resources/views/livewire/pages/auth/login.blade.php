@@ -27,7 +27,7 @@ new #[Layout('layouts.guest')] class extends Component
 <div class="space-y-6">
     <div class="space-y-1">
         <flux:heading size="lg">Masuk ke Portal</flux:heading>
-        <flux:subheading>Gunakan email dan kata sandi akun Admin atau Supervisor Anda.</flux:subheading>
+        <flux:subheading>Gunakan email dan kata sandi akun Admin Anda.</flux:subheading>
     </div>
 
     @if (session('status'))

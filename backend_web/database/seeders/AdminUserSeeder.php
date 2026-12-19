@@ -10,6 +10,9 @@ class AdminUserSeeder extends Seeder
 {
     public function run(): void
     {
+        // Hapus akun demo legacy bila sempat dibuat pada seed sebelumnya.
+        User::query()->where('email', 'supervisor@absensi.local')->delete();
+
         $admin = User::firstOrCreate(
             ['email' => 'admin@absensi.local'],
             [
@@ -20,17 +23,6 @@ class AdminUserSeeder extends Seeder
             ],
         );
         $admin->syncRoles(['admin']);
-
-        $supervisor = User::firstOrCreate(
-            ['email' => 'supervisor@absensi.local'],
-            [
-                'employee_number' => 'SPV-001',
-                'name' => 'Supervisor HR',
-                'password' => 'password',
-                'face_status' => FaceStatus::UNREGISTERED,
-            ],
-        );
-        $supervisor->syncRoles(['supervisor']);
 
         $employee = User::firstOrCreate(
             ['email' => 'karyawan@absensi.local'],

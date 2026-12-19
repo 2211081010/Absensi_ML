@@ -19,9 +19,8 @@
         @php
             $navUser = auth()->user();
             $navIsAdmin = $navUser?->hasRole('admin') ?? false;
-            $navIsSupervisorOrAdmin = $navUser?->hasAnyRole(['admin', 'supervisor']) ?? false;
             $navRoleLabel = ucfirst((string) ($navUser?->getRoleNames()->first() ?? 'user'));
-            $pendingReviewCount = $navIsSupervisorOrAdmin
+            $pendingReviewCount = $navIsAdmin
                 ? \App\Models\AttendanceEvent::query()
                     ->where('decision', \App\Enums\VerificationDecision::SOFT_REJECT->value)
                     ->count()
@@ -66,13 +65,11 @@
                     </flux:sidebar.group>
                 @endif
 
-                @if ($navIsSupervisorOrAdmin)
-                    <flux:sidebar.group heading="Biometrik & Audit" class="grid">
-                        @if ($navIsAdmin)
-                            <flux:sidebar.item icon="identification" :href="route('admin.face-audit')" :current="request()->routeIs('admin.face-audit')" wire:navigate>
-                                Audit Wajah
-                            </flux:sidebar.item>
-                        @endif
+                @if ($navIsAdmin)
+                    <flux:sidebar.group heading="Biometrik &amp; Audit" class="grid">
+                        <flux:sidebar.item icon="identification" :href="route('admin.face-audit')" :current="request()->routeIs('admin.face-audit')" wire:navigate>
+                            Audit Wajah
+                        </flux:sidebar.item>
                         <flux:sidebar.item
                             icon="shield-exclamation"
                             :href="route('admin.soft-reject-queue')"

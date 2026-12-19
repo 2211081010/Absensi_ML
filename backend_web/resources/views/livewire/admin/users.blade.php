@@ -48,7 +48,6 @@
                     <flux:select wire:model.live="roleFilter">
                         <option value="">Semua Role</option>
                         <option value="admin">Admin</option>
-                        <option value="supervisor">Supervisor</option>
                         <option value="employee">Employee</option>
                     </flux:select>
                 </div>
@@ -85,11 +84,7 @@
                     @forelse ($users as $user)
                         @php
                             $roleName = $user->getRoleNames()->first() ?? 'employee';
-                            $roleColor = match ($roleName) {
-                                'admin' => 'zinc',
-                                'supervisor' => 'blue',
-                                default => 'zinc',
-                            };
+                            $roleColor = $roleName === 'admin' ? 'blue' : 'zinc';
                             $faceValue = $user->face_status?->value ?? 'unregistered';
                             $faceColor = match ($faceValue) {
                                 'approved' => 'green',
@@ -188,9 +183,8 @@
                 />
 
                 <flux:select label="Role Akses" name="role" wire:model="role">
-                    <option value="employee">Employee</option>
-                    <option value="supervisor">Supervisor</option>
-                    <option value="admin">Admin</option>
+                    <option value="employee">Employee (Mobile)</option>
+                    <option value="admin">Admin (All Access)</option>
                 </flux:select>
 
                 <div class="sm:col-span-2">

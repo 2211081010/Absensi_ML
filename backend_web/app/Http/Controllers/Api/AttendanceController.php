@@ -164,7 +164,7 @@ class AttendanceController extends Controller
             throw new ApiException(
                 errorCode: 'VALIDATION_ERROR',
                 statusCode: 422,
-                message: 'Hanya hasil SOFT_REJECT yang dapat diajukan untuk review supervisor.',
+                message: 'Hanya hasil SOFT_REJECT yang dapat diajukan untuk review Admin.',
             );
         }
 
@@ -176,7 +176,7 @@ class AttendanceController extends Controller
         return response()->json([
             'event_id' => $attendanceEvent->id,
             'review_requested_at' => $attendanceEvent->review_requested_at?->toIso8601String(),
-            'message' => 'Pengajuan review supervisor berhasil dicatat.',
+            'message' => 'Pengajuan review Admin berhasil dicatat.',
         ]);
     }
 }

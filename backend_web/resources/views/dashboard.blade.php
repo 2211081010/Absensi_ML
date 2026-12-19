@@ -9,7 +9,6 @@
 
     $authUser = auth()->user();
     $isAdmin = $authUser?->hasRole('admin') ?? false;
-    $isSupervisorOrAdmin = $authUser?->hasAnyRole(['admin', 'supervisor']) ?? false;
 
     $setting = AttendanceSetting::current();
     $today = now();
@@ -71,7 +70,7 @@
             </div>
         </div>
 
-        @if ($isSupervisorOrAdmin)
+        @if ($isAdmin)
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <div class="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
                     <div class="flex items-center justify-between text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">

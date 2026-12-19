@@ -1,7 +1,7 @@
 <div class="space-y-6">
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="space-y-1">
-            <flux:heading size="xl">Antrean Review SOFT_REJECT &amp; Override Supervisor</flux:heading>
+            <flux:heading size="xl">Antrean Review SOFT_REJECT &amp; Override Admin</flux:heading>
             <flux:subheading>Meninjau kasus borderline / age-gap. Setiap persetujuan override wajib disertai alasan untuk audit log.</flux:subheading>
         </div>
 
@@ -54,7 +54,7 @@
                         <th class="px-5 py-3">Skor Biometrik</th>
                         <th class="px-5 py-3">Pengajuan User</th>
                         <th class="px-5 py-3">Bukti</th>
-                        <th class="px-5 py-3 text-right">Aksi Supervisor</th>
+                        <th class="px-5 py-3 text-right">Aksi Admin</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-zinc-100 bg-white dark:divide-zinc-800 dark:bg-zinc-900">
@@ -207,7 +207,7 @@
                     name="overrideReason"
                     wire:model="overrideReason"
                     rows="3"
-                    placeholder="Contoh: Wajah terverifikasi secara visual oleh supervisor, kondisi pencahayaan latar redup."
+                    placeholder="Contoh: Wajah terverifikasi secara visual oleh Admin, kondisi pencahayaan latar redup."
                     required
                 />
 

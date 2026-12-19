@@ -25,7 +25,7 @@
                         </div>
                         <div>
                             <div class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Absensi CNN</div>
-                            <div class="text-xs text-zinc-500 dark:text-zinc-400">Portal Admin &amp; Supervisor</div>
+                            <div class="text-xs text-zinc-500 dark:text-zinc-400">Portal Admin</div>
                         </div>
                     </a>
 
@@ -67,13 +67,13 @@
                                     </flux:button>
                                 @else
                                     <flux:button variant="primary" :href="route('login')" wire:navigate icon="lock-closed">
-                                        Masuk dengan Akun Admin / Supervisor
+                                        Masuk dengan Akun Admin
                                     </flux:button>
                                 @endauth
                             </div>
 
                             <p class="text-xs text-zinc-500 dark:text-zinc-400">
-                                Pendaftaran akun publik dinonaktifkan. Pembuatan akun karyawan dan supervisor dilakukan eksklusif oleh Admin.
+                                Pendaftaran akun publik dinonaktifkan. Pembuatan akun karyawan dilakukan eksklusif oleh Admin.
                             </p>
                         </div>
 

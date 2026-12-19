@@ -25,7 +25,7 @@
                         </div>
                         <div class="text-left">
                             <div class="text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">Absensi CNN</div>
-                            <div class="text-xs text-zinc-500 dark:text-zinc-400">Portal Admin &amp; Supervisor</div>
+                            <div class="text-xs text-zinc-500 dark:text-zinc-400">Portal Admin</div>
                         </div>
                     </a>
                 </div>

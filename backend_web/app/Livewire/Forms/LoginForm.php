@@ -43,6 +43,16 @@ class LoginForm extends Form
             ]);
         }
 
+        $user = Auth::user();
+        if ($user !== null && $user->hasRole('employee') && ! $user->hasRole('admin')) {
+            Auth::logout();
+            RateLimiter::hit($this->throttleKey());
+
+            throw ValidationException::withMessages([
+                'form.email' => 'Akun karyawan hanya dapat digunakan melalui aplikasi Mobile.',
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 

@@ -96,7 +96,7 @@ class Users extends Component
                 'max:255',
                 Rule::unique('users', 'email')->ignore($this->editingId),
             ],
-            'role' => ['required', 'in:admin,supervisor,employee'],
+            'role' => ['required', 'in:admin,employee'],
             'password' => [$this->editingId ? 'nullable' : 'required', 'string', 'min:6'],
         ]);
 

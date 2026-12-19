@@ -12,11 +12,20 @@ class RoleSeeder extends Seeder
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        foreach (['admin', 'supervisor', 'employee'] as $role) {
+        foreach (['admin', 'employee'] as $role) {
             Role::firstOrCreate([
                 'name' => $role,
                 'guard_name' => 'web',
             ]);
         }
+
+        // Bersihkan role lama jika sempat ter-seed sebelumnya.
+        $legacyRole = Role::query()->where('name', 'supervisor')->where('guard_name', 'web')->first();
+        if ($legacyRole !== null) {
+            $legacyRole->users()->detach();
+            $legacyRole->delete();
+        }
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 }
