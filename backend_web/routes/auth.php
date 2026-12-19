@@ -5,9 +5,7 @@ use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
 
 Route::middleware('guest')->group(function () {
-    Volt::route('register', 'pages.auth.register')
-        ->name('register');
-
+    // Pembuatan akun karyawan/supervisor hanya dilakukan oleh Admin (sesuai PRD 2 & 4).
     Volt::route('login', 'pages.auth.login')
         ->name('login');
 
@@ -28,4 +26,10 @@ Route::middleware('auth')->group(function () {
 
     Volt::route('confirm-password', 'pages.auth.confirm-password')
         ->name('password.confirm');
+
+    Route::post('logout', function (\App\Livewire\Actions\Logout $logout) {
+        $logout();
+
+        return redirect('/');
+    })->name('logout');
 });

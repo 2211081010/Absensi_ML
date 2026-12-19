@@ -35,24 +35,29 @@ new #[Layout('layouts.guest')] class extends Component
     }
 }; ?>
 
-<div>
-    <div class="mb-4 text-sm text-gray-600">
-        {{ __('Thanks for signing up! Before getting started, could you verify your email address by clicking on the link we just emailed to you? If you didn\'t receive the email, we will gladly send you another.') }}
+<div class="space-y-6">
+    <div class="space-y-1">
+        <flux:heading size="lg">Verifikasi Email</flux:heading>
+        <flux:subheading>
+            Silakan verifikasi alamat email Anda melalui tautan yang telah dikirim. Jika belum menerima email, kirim ulang tautan verifikasi di bawah ini.
+        </flux:subheading>
     </div>
 
     @if (session('status') == 'verification-link-sent')
-        <div class="mb-4 font-medium text-sm text-green-600">
-            {{ __('A new verification link has been sent to the email address you provided during registration.') }}
-        </div>
+        <flux:callout
+            variant="success"
+            icon="check-circle"
+            heading="Tautan verifikasi baru telah dikirim ke alamat email Anda."
+        />
     @endif
 
-    <div class="mt-4 flex items-center justify-between">
-        <x-primary-button wire:click="sendVerification">
-            {{ __('Resend Verification Email') }}
-        </x-primary-button>
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <flux:button wire:click="sendVerification" variant="primary" wire:loading.attr="disabled">
+            Kirim Ulang Email Verifikasi
+        </flux:button>
 
-        <button wire:click="logout" type="submit" class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-            {{ __('Log Out') }}
-        </button>
+        <flux:button wire:click="logout" variant="ghost">
+            Keluar
+        </flux:button>
     </div>
 </div>

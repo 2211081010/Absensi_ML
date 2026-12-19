@@ -23,57 +23,44 @@ new class extends Component
     }
 }; ?>
 
-<section class="space-y-6">
-    <header>
-        <h2 class="text-lg font-medium text-gray-900">
-            {{ __('Delete Account') }}
-        </h2>
+<section class="space-y-4">
+    <div>
+        <flux:heading size="lg">Hapus Akun</flux:heading>
+        <flux:subheading>
+            Setelah akun dihapus, seluruh data terkait akun ini akan dihapus secara permanen. Pastikan Anda memahami konsekuensi tindakan ini sebelum melanjutkan.
+        </flux:subheading>
+    </div>
 
-        <p class="mt-1 text-sm text-gray-600">
-            {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Before deleting your account, please download any data or information that you wish to retain.') }}
-        </p>
-    </header>
+    <flux:modal.trigger name="confirm-user-deletion">
+        <flux:button variant="danger">Hapus Akun</flux:button>
+    </flux:modal.trigger>
 
-    <x-danger-button
-        x-data=""
-        x-on:click.prevent="$dispatch('open-modal', 'confirm-user-deletion')"
-    >{{ __('Delete Account') }}</x-danger-button>
-
-    <x-modal name="confirm-user-deletion" :show="$errors->isNotEmpty()" focusable>
-        <form wire:submit="deleteUser" class="p-6">
-
-            <h2 class="text-lg font-medium text-gray-900">
-                {{ __('Are you sure you want to delete your account?') }}
-            </h2>
-
-            <p class="mt-1 text-sm text-gray-600">
-                {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.') }}
-            </p>
-
-            <div class="mt-6">
-                <x-input-label for="password" value="{{ __('Password') }}" class="sr-only" />
-
-                <x-text-input
-                    wire:model="password"
-                    id="password"
-                    name="password"
-                    type="password"
-                    class="mt-1 block w-3/4"
-                    placeholder="{{ __('Password') }}"
-                />
-
-                <x-input-error :messages="$errors->get('password')" class="mt-2" />
+    <flux:modal name="confirm-user-deletion" class="max-w-md">
+        <form wire:submit="deleteUser" class="space-y-5">
+            <div>
+                <flux:heading size="lg">Konfirmasi Penghapusan Akun</flux:heading>
+                <flux:subheading>
+                    Masukkan kata sandi Anda untuk mengonfirmasi penghapusan akun secara permanen.
+                </flux:subheading>
             </div>
 
-            <div class="mt-6 flex justify-end">
-                <x-secondary-button x-on:click="$dispatch('close')">
-                    {{ __('Cancel') }}
-                </x-secondary-button>
+            <flux:input
+                wire:model="password"
+                name="password"
+                label="Kata Sandi"
+                type="password"
+                placeholder="Masukkan kata sandi Anda"
+                viewable
+            />
 
-                <x-danger-button class="ms-3">
-                    {{ __('Delete Account') }}
-                </x-danger-button>
+            <div class="flex justify-end gap-2">
+                <flux:modal.close>
+                    <flux:button variant="ghost">Batal</flux:button>
+                </flux:modal.close>
+                <flux:button type="submit" variant="danger" wire:loading.attr="disabled">
+                    Hapus Permanen
+                </flux:button>
             </div>
         </form>
-    </x-modal>
+    </flux:modal>
 </section>
