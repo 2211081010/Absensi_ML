@@ -12,7 +12,7 @@ Acuan detail: `doc/prd/PRD 2 Backend Web Admin.md` dan `doc/prd/PRD 4 Integrasi 
 - [x] **2.2 Enums, migrasi & seeder**
   - Target: `app/Enums/`, `database/migrations/`, `database/seeders/`.
   - Done: Tabel `attendance_settings`, `holidays`, `users`, `face_templates`, `face_template_samples`, `attendance_events` (`unique(user_id, date, type)` + `fas_model_version`), `audit_logs`; seeder role, default setting (`10` menit, threshold `0.50/0.30/0.50/0.65`), akun admin awal.
-- [ ] **2.3 Services inti & error standardisasi**
+- [x] **2.3 Services inti & error standardisasi**
   - Target: `app/Services/AiServiceClient.php`, `AttendancePolicy.php`, `AuditLogger.php`, `app/Exceptions/`, `app/Http/Middleware/IdempotencyNonceMiddleware.php`.
   - Done: Cek hari kerja/libur/rentang jam/status (`on_time`, `late`, `early_leave`), *lock* `nonce` & idempotensi `X-Request-Id`, timeout `504 SERVICE_TIMEOUT`, format error JSON seragam PRD 4.
 - [ ] **2.4 Endpoint API Mobile (tanpa folder `V1`)**

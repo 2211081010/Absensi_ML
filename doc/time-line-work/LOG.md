@@ -2,6 +2,10 @@
 
 Catatan kronologis singkat tiap sesi kerja (berguna juga untuk bahan bimbingan skripsi). Tambahkan entri terbaru di bagian atas.
 
+## 2026-12-20 — Task 2.3 Services Inti, Standardisasi Error & Middleware Idempotensi (`backend_web/`)
+- Membuat `ApiException.php`, `AiServiceClient.php`, `AttendancePolicy.php`, `AuditLogger.php`, `IdempotencyNonceMiddleware.php`, dan mendaftarkan JSON exception renderer + alias middleware di `bootstrap/app.php`.
+- Verifikasi `php -l`, `php artisan test` (**26 passed**), dan `tinker` (`VERIFY_OK: late early_leave 504 SERVICE_TIMEOUT`) lulus.
+
 ## 2026-12-20 — Task 2.2 Enums, Migrasi Inti, Model & Seeder (`backend_web/`)
 - Membuat 7 Enums (`FaceStatus`, `AttendanceType`, `AttendanceStatus`, `VerificationDecision`, `EnrollMode`, `HolidayType`, `AuditAction`).
 - Membuat 7 migrasi PostgreSQL inti (termasuk `attendance_events` dengan `unique(user_id, date, type)` dan `fas_model_version`) serta melengkapi 7 Model Eloquent.
