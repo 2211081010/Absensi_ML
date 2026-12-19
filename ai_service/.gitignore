@@ -1,0 +1,25 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Model weights (cache di Google Drive saat menjalankan Colab)
+models/*.onnx
+models/*.pth
+models/*.bin
+
+# Python & tooling
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+
+# Debug crops / temporary evaluation images
+debug_crops/
+*.jpg
+*.jpeg
+*.png

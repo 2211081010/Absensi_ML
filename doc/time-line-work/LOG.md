@@ -2,6 +2,27 @@
 
 Catatan kronologis singkat tiap sesi kerja (berguna juga untuk bahan bimbingan skripsi). Tambahkan entri terbaru di bagian atas.
 
+## 2026-12-20 — Task 1.5 Pengujian Unit & Kontrak Endpoint `ai_service/tests/`
+- Membuat `ai_service/tests/__init__.py`, `conftest.py`, `test_face_math_and_image.py`, dan `test_internal_endpoints.py`.
+- Menjalankan `ai_service\.venv\Scripts\python.exe -m pytest ai_service/tests -v`: **15 passed** dalam 0.18s.
+
+## 2026-12-20 — Task 1.4 Orkestrasi `/internal/ai/enroll` & `/internal/ai/verify`
+- Membuat `app/services/enroller.py`, `app/services/verifier.py`, `app/api/routes.py`, dan mendaftarkan router di `app/main.py`.
+- Verifikasi `TestClient` dengan fake engine lulus: `401` tanpa token, `200` enroll & verify `ACCEPT`, `409 TEMPLATE_VERSION_MISMATCH`, dan `422 SPOOF_DETECTED`.
+
+## 2026-12-20 — Task 1.3 Modul CNN Warm-up & `GET /health`
+- Membuat `app/services/__init__.py`, `app/api/__init__.py`, `app/services/face_engine.py` (`FaceEngine`), `app/services/anti_spoof.py` (`AntiSpoofEngine`), `app/api/deps.py`, dan `app/main.py` (`lifespan` + `GET /health`).
+- Verifikasi `TestClient` pada `GET /health` (`200`) serta `FaceEngine.l2_normalize` & `compute_centroid` (`norm=1.0`) lulus via `ai_service\.venv`.
+
+## 2026-12-20 — Task 1.2 Skema Pydantic v2 & Utilitas Citra `ai_service/`
+- Membuat `app/schemas/__init__.py`, `app/schemas/contracts.py`, `app/utils/__init__.py`, dan `app/utils/image.py`.
+- Verifikasi via `ai_service\.venv\Scripts\python.exe` lulus (`OK (240, 240, 3) (80, 80, 3)`).
+
+## 2026-12-20 — Task 1.1 Inisialisasi Struktur & Konfigurasi `ai_service/`
+- Membuat `ai_service/requirements.txt`, `.env.example`, `.gitignore`, `app/__init__.py`, `app/core/__init__.py`, `app/core/config.py`, `app/core/security.py`, dan `app/core/errors.py`.
+- Membuat `ai_service\.venv`, memasang seluruh dependensi `requirements.txt`, dan memverifikasi import modul `app.core.*` (`OK buffalo_l`).
+- Menambahkan format plan standar & disiplin eksekusi ke `AGENTS.md`.
+
 ## 2026-12-20 — Finalisasi PRD & Setup Dokumentasi Handoff
 - Menyepakati kebutuhan skripsi: CNN *pretrained* (`buffalo_l` SCRFD + ArcFace ResNet-50), Hybrid Liveness (MediaPipe *on-device* + MiniFASNet ONNX *server-side*), *loose pre-crop* (40%–60%, `<= 480×640`, `< 150 KB`).
 - Menyepakati aturan bisnis: absensi 2×/hari tanpa GPS, admin kelola jam/hari kerja/libur (toleransi telat & pulang cepat `10` menit), akun dibuat admin, `INITIAL` otomatis aktif, `RE_ENROLL` mandiri berpassword + *rollback*, Google Colab + Tunnel HTTPS, `SOFT_REJECT` + *review queue* dipertahankan.
