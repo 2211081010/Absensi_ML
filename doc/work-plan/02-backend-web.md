@@ -6,7 +6,7 @@ Acuan detail: `doc/prd/PRD 2 Backend Web Admin.md` dan `doc/prd/PRD 4 Integrasi 
 
 ## Checklist
 
-- [ ] **2.1 Inisialisasi Laravel & paket inti**
+- [x] **2.1 Inisialisasi Laravel & paket inti**
   - Target: `backend_web/` (`laravel/sanctum`, `spatie/laravel-permission`, Livewire, Flux, PostgreSQL, `.env.example` dengan `AI_SERVICE_URL` & `INTERNAL_API_TOKEN`, *private storage*).
   - Done: Aplikasi berjalan, koneksi DB sukses, `routes/api.php` dan `routes/web.php` siap.
 - [ ] **2.2 Enums, migrasi & seeder**

@@ -2,6 +2,12 @@
 
 Catatan kronologis singkat tiap sesi kerja (berguna juga untuk bahan bimbingan skripsi). Tambahkan entri terbaru di bagian atas.
 
+## 2026-12-20 — Task 2.1 Inisialisasi Laravel & Paket Inti (`backend_web/`)
+- Memasang **Laravel Breeze (`livewire` stack)** + `livewire/volt`, membangun aset Vite (`npm run build`), memastikan `User` (`HasApiTokens`, `HasRoles`) & `bootstrap/app.php` tetap utuh, dan memverifikasi `php artisan test` (**26 passed, 77 assertions**).
+- Membuat proyek Laravel 12 (`backend_web/`) dan memasang `laravel/sanctum`, `spatie/laravel-permission`, `livewire/livewire`, serta `livewire/flux`.
+- Mengonfigurasi PostgreSQL (`127.0.0.1:5434`, database `absensi_wajah`), `.env` & `.env.example` (`AI_SERVICE_URL`, `INTERNAL_API_TOKEN`, `AI_SERVICE_TIMEOUT_SECONDS`), `config/services.php`, `bootstrap/app.php` (alias role/permission & JSON errors untuk `/api/*`), `routes/api.php` (`/api/v1/ping`), serta trait `HasApiTokens` & `HasRoles` pada `User`.
+- Menjalankan migrasi awal PostgreSQL (users, cache, jobs, permission tables, personal_access_tokens) — seluruhnya sukses.
+
 ## 2026-12-20 — Task 1.5 Pengujian Unit & Kontrak Endpoint `ai_service/tests/`
 - Membuat `ai_service/tests/__init__.py`, `conftest.py`, `test_face_math_and_image.py`, dan `test_internal_endpoints.py`.
 - Menjalankan `ai_service\.venv\Scripts\python.exe -m pytest ai_service/tests -v`: **15 passed** dalam 0.18s.
