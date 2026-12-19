@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\AttendanceStatus;
 use App\Enums\AttendanceType;
 use App\Enums\FaceStatus;
+use App\Enums\VerificationDecision;
 use App\Exceptions\ApiException;
 use App\Models\AttendanceEvent;
 use App\Models\AttendanceSetting;
@@ -92,10 +93,13 @@ class AttendancePolicy
         $this->assertWithinWorkHours($type, $now, $setting);
 
         $dateStr = $now->toDateString();
+        $accepted = [VerificationDecision::ACCEPT->value, VerificationDecision::OVERRIDE_APPROVED->value];
+
         $hasCheckIn = AttendanceEvent::query()
             ->where('user_id', $user->id)
             ->whereDate('date', $dateStr)
             ->where('type', AttendanceType::CHECK_IN->value)
+            ->whereIn('decision', $accepted)
             ->exists();
 
         if ($type === AttendanceType::CHECK_IN && $hasCheckIn) {
@@ -119,6 +123,7 @@ class AttendancePolicy
                 ->where('user_id', $user->id)
                 ->whereDate('date', $dateStr)
                 ->where('type', AttendanceType::CHECK_OUT->value)
+                ->whereIn('decision', $accepted)
                 ->exists();
 
             if ($hasCheckOut) {
