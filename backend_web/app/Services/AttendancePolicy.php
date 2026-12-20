@@ -175,10 +175,28 @@ class AttendancePolicy
         ?AttendanceSetting $setting = null,
     ): string {
         $day = $this->evaluateDay($date, $setting);
-        if (! $day['is_working_day']) {
+
+        return $this->resolveDailySummaryStatusFromDay(
+            hasCheckIn: $hasCheckIn,
+            hasCheckOut: $hasCheckOut,
+            isWorkingDay: (bool) $day['is_working_day'],
+            isHoliday: $day['holiday'] !== null,
+        );
+    }
+
+    /**
+     * Menentukan status rekap harian dari status hari kerja dan libur yang sudah dievaluasi.
+     */
+    public function resolveDailySummaryStatusFromDay(
+        bool $hasCheckIn,
+        bool $hasCheckOut,
+        bool $isWorkingDay,
+        bool $isHoliday,
+    ): string {
+        if (! $isWorkingDay) {
             return 'off_day';
         }
-        if ($day['holiday'] !== null) {
+        if ($isHoliday) {
             return 'holiday';
         }
         if ($hasCheckIn && $hasCheckOut) {

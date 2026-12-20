@@ -81,6 +81,15 @@
                             Review Queue
                         </flux:sidebar.item>
                     </flux:sidebar.group>
+
+                    <flux:sidebar.group heading="Laporan &amp; Evaluasi" class="grid">
+                        <flux:sidebar.item icon="chart-bar" :href="route('admin.reports')" :current="request()->routeIs('admin.reports')" wire:navigate>
+                            Laporan Kehadiran
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="arrow-down-tray" :href="route('admin.evaluation-export')" :current="request()->routeIs('admin.evaluation-export')" wire:navigate>
+                            Ekspor Evaluasi CSV
+                        </flux:sidebar.item>
+                    </flux:sidebar.group>
                 @endif
             </flux:sidebar.nav>
 
