@@ -29,11 +29,12 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('Portal Absensi Pengenalan Wajah'), findsOneWidget);
+    expect(find.text('Masuk ke Akun Karyawan'), findsOneWidget);
     expect(find.text('http://10.0.2.2:8000'), findsOneWidget);
 
     // Tap versi aplikasi 5x untuk membuka mode uji skripsi (test_label).
     final versionText = find.textContaining('FurgeTech');
+    await tester.ensureVisible(versionText);
     for (var i = 0; i < 5; i++) {
       await tester.tap(versionText);
     }

@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../config/app_config.dart';
+import '../../features/auth/presentation/home_screen.dart';
+import '../../features/auth/presentation/login_screen.dart';
 import '../security/auth_session_provider.dart';
-import '../widgets/server_settings_sheet.dart';
-import '../widgets/status_banner.dart';
 
 class AppRoutes {
   const AppRoutes._();
@@ -39,14 +38,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: AppRoutes.login,
-        builder: (_, __) => const _CoreBootstrapLoginScreen(),
+        builder: (_, __) => const LoginScreen(),
       ),
       GoRoute(
         path: AppRoutes.home,
-        builder: (_, __) => const _PlaceholderScreen(
-          title: 'Beranda Karyawan',
-          subtitle: 'Status harian & jadwal kerja akan dibangun pada Task 3.3.',
-        ),
+        builder: (_, __) => const HomeScreen(),
       ),
       GoRoute(
         path: AppRoutes.enroll,
@@ -72,124 +68,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
-
-class _CoreBootstrapLoginScreen extends ConsumerStatefulWidget {
-  const _CoreBootstrapLoginScreen();
-
-  @override
-  ConsumerState<_CoreBootstrapLoginScreen> createState() =>
-      _CoreBootstrapLoginScreenState();
-}
-
-class _CoreBootstrapLoginScreenState
-    extends ConsumerState<_CoreBootstrapLoginScreen> {
-  int _versionTapCount = 0;
-
-  void _handleVersionTap() {
-    _versionTapCount++;
-    if (_versionTapCount >= 5) {
-      _versionTapCount = 0;
-      final current = ref.read(appConfigProvider).isTestModeUnlocked;
-      ref.read(appConfigProvider.notifier).setTestModeUnlocked(!current);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            !current
-                ? 'Mode Uji Skripsi (test_label) diaktifkan.'
-                : 'Mode Uji Skripsi dikunci.',
-          ),
-        ),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final config = ref.watch(appConfigProvider);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(AppConfig.appName),
-        actions: [
-          IconButton(
-            tooltip: 'Pengaturan Server',
-            icon: const Icon(Icons.settings_ethernet),
-            onPressed: () => ServerSettingsSheet.show(context),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Icon(
-                  Icons.face_retouching_natural,
-                  size: 36,
-                  color: Theme.of(context).colorScheme.onPrimaryContainer,
-                ),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                'Portal Absensi Pengenalan Wajah',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Fondasi aplikasi mobile (core API, keamanan token, konfigurasi server dinamis, dan loose pre-crop) siap. Form login lengkap akan dihubungkan pada Task 3.3.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-              ),
-              const SizedBox(height: 16),
-              StatusBanner(
-                tone: BannerTone.info,
-                title: 'Server API Aktif',
-                message: config.baseUrl,
-                actionLabel: 'Ubah / Tes Koneksi Server',
-                onAction: () => ServerSettingsSheet.show(context),
-              ),
-              if (config.isTestModeUnlocked) ...[
-                const SizedBox(height: 10),
-                StatusBanner(
-                  tone: BannerTone.warning,
-                  title: 'Mode Uji Skripsi Aktif',
-                  message:
-                      'Label aktif: ${config.selectedTestLabel ?? "Belum dipilih"}',
-                ),
-              ],
-              const Spacer(),
-              Center(
-                child: GestureDetector(
-                  onTap: _handleVersionTap,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      '${AppConfig.appName} v${AppConfig.appVersion} • FurgeTech',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class _PlaceholderScreen extends StatelessWidget {
   const _PlaceholderScreen({
