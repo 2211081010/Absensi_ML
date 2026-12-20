@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/attendance/models/attendance_models.dart';
+import '../../features/attendance/presentation/attendance_screen.dart';
 import '../../features/auth/presentation/home_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/face_enroll/models/face_enroll_models.dart';
@@ -55,10 +57,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.attendance,
-        builder: (_, __) => const _PlaceholderScreen(
-          title: 'Absensi Wajah & Liveness',
-          subtitle: 'Pipeline kamera & submit absensi akan dibangun pada Task 3.5.',
-        ),
+        builder: (_, state) {
+          final type = AttendanceType.fromQuery(state.uri.queryParameters['type']);
+          return AttendanceScreen(type: type);
+        },
       ),
       GoRoute(
         path: AppRoutes.history,
