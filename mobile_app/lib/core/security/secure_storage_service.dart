@@ -40,6 +40,7 @@ class SecureStorageService {
   static const String _keyDeviceId = 'device_id';
   static const String _keyCustomBaseUrl = 'custom_base_url';
   static const String _keyTestModeEnabled = 'test_mode_enabled';
+  static const String _keyThemeMode = 'theme_mode';
 
   final KeyValueStorage _storage;
   final Uuid _uuid;
@@ -79,6 +80,11 @@ class SecureStorageService {
         key: _keyTestModeEnabled,
         value: enabled ? 'true' : 'false',
       );
+
+  Future<String?> getThemeMode() => _storage.read(key: _keyThemeMode);
+
+  Future<void> saveThemeMode(String mode) =>
+      _storage.write(key: _keyThemeMode, value: mode);
 }
 
 final secureStorageProvider = Provider<SecureStorageService>((ref) {

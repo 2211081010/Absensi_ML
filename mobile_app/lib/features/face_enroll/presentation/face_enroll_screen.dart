@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_buttons.dart';
+import '../../../core/widgets/empty_error_state.dart';
 import '../../../core/widgets/loading_overlay.dart';
+import '../../../core/widgets/status_badge.dart';
 import '../../../core/widgets/status_banner.dart';
 import '../../../shared/liveness/liveness_camera_view.dart';
 import '../../../shared/liveness/liveness_models.dart';
@@ -56,17 +60,43 @@ class _FaceEnrollScreenState extends ConsumerState<FaceEnrollScreen> {
     final isOverlayLoading = state.step == FaceEnrollStep.loadingChallenge ||
         state.step == FaceEnrollStep.submitting;
     final overlayMessage = state.step == FaceEnrollStep.loadingChallenge
-        ? 'Menyiapkan sesi verifikasi wajah...'
-        : 'Mengunggah & memproses data biometrik...';
+        ? 'Menyiapkan sesi verifikasi...'
+        : 'Memproses data biometrik...';
+    final overlaySubtitle = state.step == FaceEnrollStep.loadingChallenge
+        ? 'Mengambil tantangan anti-spoofing dari server'
+        : 'Mengunggah 3 pose wajah ke gateway aman';
+    final isCameraPhase = state.step == FaceEnrollStep.camera ||
+        state.step == FaceEnrollStep.submitting;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(state.mode.title),
+        backgroundColor: isCameraPhase ? AppPalette.zinc950 : null,
+        foregroundColor: isCameraPhase ? Colors.white : null,
+        title: Text(
+          state.mode == EnrollMode.initial
+              ? 'Daftar Wajah Awal'
+              : 'Perbarui Data Wajah',
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.md),
+            child: Center(
+              child: StatusBadge(
+                label: state.mode.apiValue.toUpperCase(),
+                tone: state.mode == EnrollMode.initial
+                    ? BadgeTone.info
+                    : BadgeTone.warning,
+                monospace: true,
+              ),
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: LoadingOverlay(
           isLoading: isOverlayLoading,
           message: overlayMessage,
+          subtitle: overlaySubtitle,
           child: switch (state.step) {
             FaceEnrollStep.intro || FaceEnrollStep.loadingChallenge =>
               _IntroView(
@@ -91,8 +121,8 @@ class _FaceEnrollScreenState extends ConsumerState<FaceEnrollScreen> {
                       LivenessChallengeType.blink,
                     ],
                 title: state.mode == EnrollMode.initial
-                    ? 'Ambil 3 Pose Wajah (INITIAL)'
-                    : 'Ambil 3 Pose Wajah (RE_ENROLL)',
+                    ? 'Pindai 3 Pose Wajah'
+                    : 'Pindai Ulang 3 Pose Wajah',
                 onCompleted: notifier.handleCameraCompleted,
               ),
             FaceEnrollStep.success => _SuccessView(
@@ -138,6 +168,90 @@ class _FaceEnrollScreenState extends ConsumerState<FaceEnrollScreen> {
   }
 }
 
+class _HorizontalStepper extends StatelessWidget {
+  const _HorizontalStepper({required this.activeIndex});
+
+  final int activeIndex;
+
+  @override
+  Widget build(BuildContext context) {
+    final semantic = context.semantic;
+    final steps = ['Persiapan', 'Pindai 3 Pose', 'Aktif'];
+
+    return Row(
+      children: List.generate(steps.length * 2 - 1, (i) {
+        if (i.isOdd) {
+          final done = (i ~/ 2) < activeIndex;
+          return Expanded(
+            child: Container(
+              height: 2,
+              margin: const EdgeInsets.symmetric(horizontal: 6),
+              color: done ? semantic.success.solid : semantic.border,
+            ),
+          );
+        }
+
+        final idx = i ~/ 2;
+        final isActive = idx == activeIndex;
+        final isDone = idx < activeIndex;
+        final colorScheme = Theme.of(context).colorScheme;
+
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isDone
+                    ? semantic.success.solid
+                    : isActive
+                        ? colorScheme.primary
+                        : semantic.surfaceSubtle,
+                border: Border.all(
+                  color: isDone
+                      ? semantic.success.solid
+                      : isActive
+                          ? colorScheme.primary
+                          : semantic.borderStrong,
+                ),
+              ),
+              child: Center(
+                child: isDone
+                    ? const Icon(Icons.check, size: 14, color: Colors.white)
+                    : Text(
+                        '${idx + 1}',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: isActive
+                              ? colorScheme.onPrimary
+                              : semantic.textMuted,
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              steps[idx],
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: isActive || isDone
+                    ? FontWeight.w700
+                    : FontWeight.w500,
+                color: isActive || isDone
+                    ? semantic.textPrimary
+                    : semantic.textMuted,
+              ),
+            ),
+          ],
+        );
+      }),
+    );
+  }
+}
+
 class _IntroView extends StatelessWidget {
   const _IntroView({
     required this.state,
@@ -158,97 +272,220 @@ class _IntroView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isReEnroll = state.mode == EnrollMode.reEnroll;
+    final semantic = context.semantic;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Form(
-        key: formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            StatusBanner(
-              tone: isReEnroll ? BannerTone.warning : BannerTone.info,
-              title: isReEnroll
-                  ? 'Pembaruan Template Wajah'
-                  : 'Pendaftaran Wajah Otomatis Aktif',
-              message: isReEnroll
-                  ? 'Konfirmasi kata sandi akun diperlukan. Template wajah lama tetap disimpan untuk audit & rollback Admin.'
-                  : 'Ambil 3 pose wajah (lurus, sedikit kiri, sedikit kanan). Setelah berhasil diverifikasi, status wajah langsung aktif.',
-            ),
-            const SizedBox(height: 18),
-            Text(
-              'Panduan Pengambilan Pose',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+    return Form(
+      key: formKey,
+      child: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: AppSpacing.screenPadding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _HorizontalStepper(activeIndex: 0),
+                  const SizedBox(height: AppSpacing.lg),
+                  StatusBanner(
+                    tone: isReEnroll ? BannerTone.warning : BannerTone.info,
+                    title: isReEnroll
+                        ? 'Pembaruan Template Wajah'
+                        : 'Aktivasi Otomatis Setelah Verifikasi',
+                    message: isReEnroll
+                        ? 'Verifikasi kata sandi akun diperlukan. Template wajah lama tetap disimpan sebagai arsip audit & rollback Admin.'
+                        : 'Ambil 3 pose wajah (lurus, sedikit kiri, sedikit kanan). Setelah lolos uji keaslian, wajah langsung aktif untuk absensi.',
                   ),
-            ),
-            const SizedBox(height: 10),
-            const _GuideItem(
-              icon: Icons.wb_sunny_outlined,
-              text: 'Pastikan wajah terkena cahaya cukup dan tidak membelakangi lampu.',
-            ),
-            const SizedBox(height: 8),
-            const _GuideItem(
-              icon: Icons.person_outline,
-              text: 'Pastikan hanya 1 wajah berada di dalam bingkai kamera.',
-            ),
-            const SizedBox(height: 8),
-            const _GuideItem(
-              icon: Icons.looks_3_outlined,
-              text: 'Ikuti arahan 3 pose hingga kamera otomatis memotret tiap pose.',
-            ),
-            if (isReEnroll) ...[
-              const SizedBox(height: 22),
-              Text(
-                'Konfirmasi Kata Sandi Akun',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-              const SizedBox(height: 8),
-              TextFormField(
-                key: const Key('reenroll_password_field'),
-                controller: passwordController,
-                obscureText: obscurePassword,
-                decoration: InputDecoration(
-                  labelText: 'Kata Sandi Akun',
-                  prefixIcon: const Icon(Icons.lock_outline),
-                  border: const OutlineInputBorder(),
-                  suffixIcon: IconButton(
-                    tooltip: obscurePassword
-                        ? 'Tampilkan kata sandi'
-                        : 'Sembunyikan kata sandi',
-                    icon: Icon(
-                      obscurePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                    ),
-                    onPressed: onToggleObscure,
+                  const SizedBox(height: AppSpacing.xl),
+                  Text(
+                    '3 Pose yang Akan Diambil',
+                    style: Theme.of(context).textTheme.titleSmall,
                   ),
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Kata sandi wajib diisi untuk RE_ENROLL.';
-                  }
-                  return null;
-                },
+                  const SizedBox(height: AppSpacing.sm),
+                  const Row(
+                    children: [
+                      Expanded(
+                        child: _PosePreviewCard(
+                          icon: Icons.face,
+                          title: 'Pose 1',
+                          subtitle: 'Lurus & kedip',
+                        ),
+                      ),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: _PosePreviewCard(
+                          icon: Icons.arrow_back_rounded,
+                          title: 'Pose 2',
+                          subtitle: 'Toleh kiri',
+                        ),
+                      ),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: _PosePreviewCard(
+                          icon: Icons.arrow_forward_rounded,
+                          title: 'Pose 3',
+                          subtitle: 'Toleh kanan',
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Tips Hasil Optimal',
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          const _GuideItem(
+                            icon: Icons.wb_sunny_outlined,
+                            text:
+                                'Pastikan pencahayaan merata dan hindari membelakangi lampu.',
+                          ),
+                          const SizedBox(height: 10),
+                          const _GuideItem(
+                            icon: Icons.person_outline,
+                            text:
+                                'Pastikan hanya 1 wajah yang terlihat di kamera.',
+                          ),
+                          const SizedBox(height: 10),
+                          const _GuideItem(
+                            icon: Icons.camera_front_outlined,
+                            text:
+                                'Posisikan wajah di dalam oval hingga kamera memotret otomatis.',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (isReEnroll) ...[
+                    const SizedBox(height: AppSpacing.xl),
+                    Text(
+                      'Konfirmasi Kata Sandi Akun',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Diperlukan untuk menjaga keamanan pembaruan biometrik.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: semantic.textSecondary,
+                          ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    TextFormField(
+                      key: const Key('reenroll_password_field'),
+                      controller: passwordController,
+                      obscureText: obscurePassword,
+                      decoration: InputDecoration(
+                        labelText: 'Kata Sandi Akun',
+                        prefixIcon: const Icon(Icons.lock_outline),
+                        suffixIcon: IconButton(
+                          tooltip: obscurePassword
+                              ? 'Tampilkan kata sandi'
+                              : 'Sembunyikan kata sandi',
+                          icon: Icon(
+                            obscurePassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                          ),
+                          onPressed: onToggleObscure,
+                        ),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Kata sandi wajib diisi untuk pembaruan wajah.';
+                        }
+                        return null;
+                      },
+                    ),
+                  ],
+                  if (state.error != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    StatusBanner(
+                      tone: BannerTone.error,
+                      message: state.error!.message,
+                      compact: true,
+                    ),
+                  ],
+                ],
               ),
-            ],
-            if (state.error != null) ...[
-              const SizedBox(height: 14),
-              StatusBanner(
-                tone: BannerTone.error,
-                message: state.error!.message,
-              ),
-            ],
-            const SizedBox(height: 24),
-            PrimaryButton(
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              AppSpacing.md,
+              AppSpacing.xl,
+              AppSpacing.lg,
+            ),
+            decoration: BoxDecoration(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              border: Border(top: BorderSide(color: semantic.border)),
+            ),
+            child: PrimaryButton(
               key: const Key('start_enroll_button'),
               label: isReEnroll
-                  ? 'Lanjutkan ke Kamera (RE_ENROLL)'
+                  ? 'Lanjutkan ke Kamera'
                   : 'Mulai Pendaftaran Wajah',
               icon: Icons.camera_alt_outlined,
               onPressed: onStart,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PosePreviewCard extends StatelessWidget {
+  const _PosePreviewCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final semantic = context.semantic;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.md,
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: semantic.surfaceSubtle,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 18, color: semantic.textPrimary),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              title,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontSize: 11,
+                  ),
             ),
           ],
         ),
@@ -268,19 +505,18 @@ class _GuideItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final semantic = context.semantic;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
-          icon,
-          size: 18,
-          color: Theme.of(context).colorScheme.primary,
-        ),
+        Icon(icon, size: 18, color: semantic.textSecondary),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
             text,
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: semantic.textSecondary,
+                ),
           ),
         ),
       ],
@@ -300,34 +536,86 @@ class _SuccessView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final result = state.result;
+    final semantic = context.semantic;
+
     return Padding(
-      padding: const EdgeInsets.all(20),
+      padding: AppSpacing.screenPadding,
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(
-            Icons.verified_user,
-            size: 64,
-            color: Color(0xFF16A34A),
+          const _HorizontalStepper(activeIndex: 2),
+          const Spacer(),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0.7, end: 1.0),
+            duration: AppDurations.slow,
+            curve: Curves.elasticOut,
+            builder: (context, scale, child) =>
+                Transform.scale(scale: scale, child: child),
+            child: Container(
+              width: 84,
+              height: 84,
+              decoration: BoxDecoration(
+                color: semantic.success.bg,
+                shape: BoxShape.circle,
+                border: Border.all(color: semantic.success.border, width: 2),
+              ),
+              child: Icon(
+                Icons.verified_user,
+                size: 42,
+                color: semantic.success.solid,
+              ),
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           Text(
             state.mode == EnrollMode.initial
                 ? 'Pendaftaran Wajah Berhasil!'
                 : 'Pembaruan Wajah Berhasil!',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style: Theme.of(context).textTheme.headlineSmall,
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 10),
-          StatusBanner(
-            tone: BannerTone.success,
-            title: 'Status Wajah: ${result?.faceStatus ?? "approved"}',
-            message:
-                'Template #${result?.templateId ?? "-"} aktif (${result?.enrollCount ?? 0} pose, model ${result?.modelVersion ?? "-"}).',
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Data biometrik Anda sudah aktif dan siap digunakan untuk absensi harian.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: semantic.textSecondary,
+                ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpacing.xl),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                children: [
+                  _DetailRow(
+                    label: 'Status Wajah',
+                    value: result?.faceStatus == 'approved'
+                        ? 'Aktif'
+                        : (result?.faceStatus ?? 'approved'),
+                    badgeTone: BadgeTone.success,
+                  ),
+                  const Divider(height: 20),
+                  _DetailRow(
+                    label: 'ID Template',
+                    value: '#${result?.templateId ?? "-"}',
+                    monospace: true,
+                  ),
+                  const Divider(height: 20),
+                  _DetailRow(
+                    label: 'Jumlah Pose',
+                    value: '${result?.enrollCount ?? 0} pose',
+                  ),
+                  const Divider(height: 20),
+                  _DetailRow(
+                    label: 'Model AI',
+                    value: result?.modelVersion ?? '-',
+                    monospace: true,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const Spacer(),
           PrimaryButton(
             label: 'Kembali ke Beranda',
             icon: Icons.home_outlined,
@@ -335,6 +623,47 @@ class _SuccessView extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({
+    required this.label,
+    required this.value,
+    this.badgeTone,
+    this.monospace = false,
+  });
+
+  final String label;
+  final String value;
+  final BadgeTone? badgeTone;
+  final bool monospace;
+
+  @override
+  Widget build(BuildContext context) {
+    final semantic = context.semantic;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: semantic.textSecondary,
+                ),
+          ),
+        ),
+        if (badgeTone != null)
+          StatusBadge(label: value, tone: badgeTone!, showDot: true)
+        else
+          Text(
+            value,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  fontFamily: monospace ? 'monospace' : null,
+                ),
+          ),
+      ],
     );
   }
 }
@@ -358,46 +687,49 @@ class _ErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     final error = state.error;
     final code = error?.errorCode ?? 'ERROR';
+    final friendlyTitle = switch (code) {
+      'INVALID_PASSWORD' => 'Kata Sandi Tidak Sesuai',
+      'ALREADY_ENROLLED' => 'Wajah Sudah Terdaftar',
+      'SPOOF_DETECTED' => 'Wajah Tidak Terverifikasi Asli',
+      'LIVENESS_FAILED' => 'Verifikasi Gerakan Belum Berhasil',
+      'NONCE_REPLAY_OR_EXPIRED' => 'Sesi Kedaluwarsa',
+      'SERVICE_TIMEOUT' => 'Server Sedang Lambat',
+      _ => 'Proses Belum Berhasil',
+    };
 
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          StatusBanner(
-            tone: state.isAlreadyEnrolled ? BannerTone.info : BannerTone.error,
-            title: 'Proses Gagal ($code)',
-            message: error?.message ?? 'Terjadi kesalahan saat pendaftaran wajah.',
-          ),
-          const SizedBox(height: 24),
-          if (state.needsPasswordAgain) ...[
-            PrimaryButton(
-              key: const Key('retry_password_button'),
-              label: 'Perbaiki Kata Sandi',
-              icon: Icons.lock_reset,
-              onPressed: onRetryPassword,
-            ),
-          ] else if (state.isAlreadyEnrolled) ...[
-            PrimaryButton(
-              key: const Key('switch_reenroll_button'),
-              label: 'Beralih ke Pembaruan Wajah (RE_ENROLL)',
-              icon: Icons.face_retouching_natural,
-              onPressed: onSwitchToReEnroll,
-            ),
-          ] else ...[
-            PrimaryButton(
-              key: const Key('retry_camera_button'),
-              label: 'Ambil Ulang Kamera',
-              icon: Icons.refresh,
-              onPressed: onRetryCamera,
-            ),
-          ],
-          const SizedBox(height: 10),
-          SecondaryButton(
-            label: 'Kembali ke Beranda',
-            onPressed: onBack,
-          ),
-        ],
+    return SingleChildScrollView(
+      child: EmptyErrorState(
+        icon: state.isAlreadyEnrolled
+            ? Icons.info_outline
+            : Icons.error_outline,
+        tone: state.isAlreadyEnrolled ? BadgeTone.info : BadgeTone.error,
+        title: friendlyTitle,
+        codeLabel: code,
+        message: error?.message ?? 'Terjadi kesalahan saat pendaftaran wajah.',
+        primaryActionKey: Key(
+          state.needsPasswordAgain
+              ? 'retry_password_button'
+              : state.isAlreadyEnrolled
+                  ? 'switch_reenroll_button'
+                  : 'retry_camera_button',
+        ),
+        primaryActionLabel: state.needsPasswordAgain
+            ? 'Perbaiki Kata Sandi'
+            : state.isAlreadyEnrolled
+                ? 'Beralih ke Pembaruan Wajah'
+                : 'Ambil Ulang Kamera',
+        primaryActionIcon: state.needsPasswordAgain
+            ? Icons.lock_reset
+            : state.isAlreadyEnrolled
+                ? Icons.face_retouching_natural
+                : Icons.refresh,
+        onPrimaryAction: state.needsPasswordAgain
+            ? onRetryPassword
+            : state.isAlreadyEnrolled
+                ? onSwitchToReEnroll
+                : onRetryCamera,
+        secondaryActionLabel: 'Kembali ke Beranda',
+        onSecondaryAction: onBack,
       ),
     );
   }

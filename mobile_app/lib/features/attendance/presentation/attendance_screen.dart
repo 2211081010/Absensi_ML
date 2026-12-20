@@ -3,8 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/utils/jakarta_time.dart';
 import '../../../core/widgets/app_buttons.dart';
+import '../../../core/widgets/empty_error_state.dart';
 import '../../../core/widgets/loading_overlay.dart';
+import '../../../core/widgets/status_badge.dart';
 import '../../../core/widgets/status_banner.dart';
 import '../../../shared/liveness/liveness_camera_view.dart';
 import '../../../shared/liveness/liveness_models.dart';
@@ -19,43 +24,74 @@ class AttendanceScreen extends ConsumerWidget {
 
   final AttendanceType type;
 
-  Future<void> _showReviewDialog(
+  Future<void> _showReviewSheet(
     BuildContext context,
     AttendanceController notifier,
   ) async {
     final noteController = TextEditingController();
-    final submitted = await showDialog<bool>(
+    final submitted = await showModalBottomSheet<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Ajukan Review Admin'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Kirim catatan singkat (opsional) agar Admin dapat meninjau bukti absensi ini.',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: noteController,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Catatan (opsional)',
-                border: OutlineInputBorder(),
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final bottomInset = MediaQuery.of(sheetContext).viewInsets.bottom;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.xs,
+            AppSpacing.xl,
+            bottomInset + AppSpacing.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Ajukan Tinjauan Admin',
+                style: Theme.of(sheetContext).textTheme.titleLarge,
               ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Batal'),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Tambahkan catatan singkat (opsional) agar Admin dapat memverifikasi bukti absensi Anda.',
+                style: Theme.of(sheetContext).textTheme.bodySmall?.copyWith(
+                      color: sheetContext.semantic.textSecondary,
+                    ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              TextField(
+                controller: noteController,
+                maxLines: 3,
+                maxLength: 250,
+                decoration: const InputDecoration(
+                  labelText: 'Catatan (opsional)',
+                  hintText: 'Contoh: Cahaya ruang lobby agak redup.',
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: SecondaryButton(
+                      label: 'Batal',
+                      onPressed: () => Navigator.of(sheetContext).pop(false),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: PrimaryButton(
+                      label: 'Kirim Pengajuan',
+                      icon: Icons.send_outlined,
+                      onPressed: () => Navigator.of(sheetContext).pop(true),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Kirim Pengajuan'),
-          ),
-        ],
-      ),
+        );
+      },
     );
 
     if (submitted == true) {
@@ -81,18 +117,30 @@ class AttendanceScreen extends ConsumerWidget {
         state.step == AttendanceStep.submitting;
     final overlayMessage = state.step == AttendanceStep.loadingChallenge
         ? 'Menyiapkan tantangan liveness...'
-        : 'Memverifikasi wajah & anti-spoofing...';
+        : 'Memverifikasi wajah & keaslian...';
+    final overlaySubtitle = state.step == AttendanceStep.loadingChallenge
+        ? 'Membuat sesi aman sekali pakai'
+        : 'Mencocokkan biometrik dan anti-spoofing';
+    final isCameraPhase = state.step == AttendanceStep.camera ||
+        state.step == AttendanceStep.submitting ||
+        state.step == AttendanceStep.loadingChallenge;
 
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: isCameraPhase ? AppPalette.zinc950 : null,
+        foregroundColor: isCameraPhase ? Colors.white : null,
         title: Text(type.label),
       ),
       body: SafeArea(
         child: LoadingOverlay(
           isLoading: isOverlayLoading,
           message: overlayMessage,
+          subtitle: overlaySubtitle,
           child: switch (state.step) {
-            AttendanceStep.loadingChallenge => const SizedBox.expand(),
+            AttendanceStep.loadingChallenge => const ColoredBox(
+                color: AppPalette.zinc950,
+                child: SizedBox.expand(),
+              ),
             AttendanceStep.camera || AttendanceStep.submitting =>
               LivenessCameraView(
                 mode: LivenessMode.attendance,
@@ -107,14 +155,16 @@ class AttendanceScreen extends ConsumerWidget {
             AttendanceStep.result => _DecisionResultView(
                 state: state,
                 onRetry: notifier.startSession,
-                onRequestReview: () => _showReviewDialog(context, notifier),
-                onGoReEnroll: () => context.push('${AppRoutes.enroll}?mode=re_enroll'),
+                onRequestReview: () => _showReviewSheet(context, notifier),
+                onGoReEnroll: () =>
+                    context.push('${AppRoutes.enroll}?mode=re_enroll'),
                 onDone: () => _goHome(context),
               ),
             AttendanceStep.error => _AttendanceErrorView(
                 state: state,
                 onRetry: notifier.startSession,
-                onGoReEnroll: () => context.push('${AppRoutes.enroll}?mode=re_enroll'),
+                onGoReEnroll: () =>
+                    context.push('${AppRoutes.enroll}?mode=re_enroll'),
                 onDone: () => _goHome(context),
               ),
           },
@@ -144,74 +194,145 @@ class _DecisionResultView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final result = state.result!;
-    final (icon, iconColor, tone, title, subtitle) = switch (result.decision) {
+    final semantic = context.semantic;
+    final capturedTime = formatJakartaTimeHHmm(result.capturedAt);
+
+    final (icon, tone, badgeTone, title, subtitle) = switch (result.decision) {
       DecisionZone.accept || DecisionZone.overrideApproved => (
           Icons.check_circle,
-          const Color(0xFF16A34A),
-          BannerTone.success,
-          '${state.type.label} Diterima (ACCEPT)',
+          semantic.success,
+          BadgeTone.success,
+          '${state.type.label} Berhasil Dicatat',
           'Status ketepatan waktu: ${result.attendanceStatusLabel}.',
         ),
       DecisionZone.softReject => (
           Icons.warning_amber_rounded,
-          const Color(0xFFD97706),
-          BannerTone.warning,
-          'Verifikasi Ragu-Ragu (SOFT_REJECT)',
-          'Wajah berada di zona abu-abu. Anda dapat mencoba ulang di cahaya lebih baik atau mengajukan review Admin.',
+          semantic.warning,
+          BadgeTone.warning,
+          'Verifikasi Perlu Konfirmasi',
+          'Hasil berada di zona abu-abu. Coba ulang di cahaya lebih baik atau ajukan tinjauan Admin.',
         ),
       DecisionZone.reject => (
           Icons.cancel,
-          const Color(0xFFDC2626),
-          BannerTone.error,
-          'Wajah Tidak Cocok (REJECT)',
+          semantic.error,
+          BadgeTone.error,
+          'Wajah Tidak Cocok',
           result.reasonCode == 'FACE_MISMATCH'
-              ? 'Kemiripan wajah di bawah batas (FACE_MISMATCH). Silakan coba ulang.'
+              ? 'Kemiripan wajah belum memenuhi batas verifikasi. Silakan coba ulang.'
               : 'Verifikasi wajah ditolak. Silakan coba ulang.',
         ),
     };
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: AppSpacing.screenPadding,
       child: Column(
         children: [
-          const SizedBox(height: 16),
-          Icon(icon, size: 64, color: iconColor),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpacing.md),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0.72, end: 1.0),
+            duration: AppDurations.slow,
+            curve: Curves.elasticOut,
+            builder: (context, scale, child) =>
+                Transform.scale(scale: scale, child: child),
+            child: Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: tone.bg,
+                shape: BoxShape.circle,
+                border: Border.all(color: tone.border, width: 2),
+              ),
+              child: Icon(icon, size: 42, color: tone.solid),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
           Text(
             title,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style: Theme.of(context).textTheme.headlineSmall,
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 12),
-          StatusBanner(tone: tone, message: subtitle),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            alignment: WrapAlignment.center,
+            children: [
+              StatusBadge(
+                label: result.decision.label,
+                tone: badgeTone,
+                showDot: true,
+                monospace: true,
+              ),
+              if (result.reasonCode != null && result.reasonCode!.isNotEmpty)
+                StatusBadge(
+                  label: result.reasonCode!,
+                  tone: BadgeTone.neutral,
+                  monospace: true,
+                ),
+              if (capturedTime != null)
+                StatusBadge(
+                  label: '$capturedTime WIB',
+                  icon: Icons.schedule,
+                  tone: BadgeTone.neutral,
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          StatusBanner(
+            tone: switch (badgeTone) {
+              BadgeTone.success => BannerTone.success,
+              BadgeTone.warning => BannerTone.warning,
+              BadgeTone.error => BannerTone.error,
+              _ => BannerTone.info,
+            },
+            message: subtitle,
+            compact: true,
+          ),
+          const SizedBox(height: AppSpacing.lg),
           Card(
-            margin: EdgeInsets.zero,
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _ScoreRow(
-                    label: 'Keputusan',
-                    value: result.decision.label,
+                  Text(
+                    'Ringkasan Skor Verifikasi',
+                    style: Theme.of(context).textTheme.titleSmall,
                   ),
-                  const SizedBox(height: 8),
-                  _ScoreRow(
+                  const SizedBox(height: AppSpacing.md),
+                  _ScoreBarRow(
                     label: 'Skor Kemiripan (Cosine)',
-                    value: _fmtScore(result.cosineSimilarity),
+                    valueText: _fmtScore(result.cosineSimilarity),
+                    value: result.cosineSimilarity,
+                    color: tone.solid,
                   ),
-                  const SizedBox(height: 8),
-                  _ScoreRow(
+                  const SizedBox(height: AppSpacing.md),
+                  _ScoreBarRow(
                     label: 'Skor Anti-Spoofing (FAS)',
-                    value: _fmtScore(result.fasScore),
+                    valueText: _fmtScore(result.fasScore),
+                    value: result.fasScore,
+                    color: semantic.info.solid,
                   ),
                   if (result.attendanceStatus != null) ...[
-                    const SizedBox(height: 8),
-                    _ScoreRow(
-                      label: 'Ketepatan Waktu',
-                      value: result.attendanceStatusLabel,
+                    const Divider(height: 24),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Ketepatan Waktu',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(color: semantic.textSecondary),
+                          ),
+                        ),
+                        StatusBadge(
+                          label: result.attendanceStatusLabel,
+                          tone: result.attendanceStatus == 'on_time'
+                              ? BadgeTone.success
+                              : BadgeTone.warning,
+                        ),
+                      ],
                     ),
                   ],
                 ],
@@ -219,28 +340,34 @@ class _DecisionResultView extends StatelessWidget {
             ),
           ),
           if (state.reviewError != null) ...[
-            const SizedBox(height: 12),
-            StatusBanner(tone: BannerTone.error, message: state.reviewError!),
+            const SizedBox(height: AppSpacing.md),
+            StatusBanner(
+              tone: BannerTone.error,
+              message: state.reviewError!,
+              compact: true,
+            ),
           ],
           if (state.reviewSubmitted) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             const StatusBanner(
               tone: BannerTone.info,
-              title: 'Review Admin Diajukan',
+              title: 'Tinjauan Admin Diajukan',
               message:
-                  'Permintaan peninjauan sudah tercatat. Tunggu konfirmasi Admin pada Web Admin.',
+                  'Permintaan sudah tercatat. Tunggu konfirmasi Admin pada Web Admin.',
+              compact: true,
             ),
           ],
           if (result.suggestReEnrollment) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             const StatusBanner(
               tone: BannerTone.warning,
               title: 'Saran Pembaruan Wajah',
               message:
-                  'Skor kemiripan mulai menurun. Pertimbangkan melakukan RE_ENROLL mandiri.',
+                  'Skor kemiripan mulai menurun. Pertimbangkan memperbarui data wajah Anda.',
+              compact: true,
             ),
           ],
-          const SizedBox(height: 22),
+          const SizedBox(height: AppSpacing.xl),
           if (result.decision == DecisionZone.softReject) ...[
             PrimaryButton(
               key: const Key('attendance_retry_button'),
@@ -262,12 +389,12 @@ class _DecisionResultView extends StatelessWidget {
               const SizedBox(height: 10),
               SecondaryButton(
                 key: const Key('suggest_reenroll_button'),
-                label: 'Perbarui Wajah (RE_ENROLL)',
+                label: 'Perbarui Data Wajah',
                 icon: Icons.face_retouching_natural,
                 onPressed: onGoReEnroll,
               ),
             ],
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.sm),
             TextButton(
               onPressed: onDone,
               child: const Text('Kembali ke Beranda'),
@@ -297,6 +424,66 @@ class _DecisionResultView extends StatelessWidget {
   }
 }
 
+class _ScoreBarRow extends StatelessWidget {
+  const _ScoreBarRow({
+    required this.label,
+    required this.valueText,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String valueText;
+  final double? value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final semantic = context.semantic;
+    final ratio = (value ?? 0).clamp(0.0, 1.0);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: semantic.textSecondary,
+                    ),
+              ),
+            ),
+            Text(
+              valueText,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: kTabularFigures,
+                  ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: ratio),
+            duration: AppDurations.slow,
+            curve: Curves.easeOutCubic,
+            builder: (context, animatedVal, _) => LinearProgressIndicator(
+              value: value == null ? 0 : animatedVal,
+              minHeight: 8,
+              color: color,
+              backgroundColor: semantic.surfaceSubtle,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _AttendanceErrorView extends StatelessWidget {
   const _AttendanceErrorView({
     required this.state,
@@ -316,71 +503,39 @@ class _AttendanceErrorView extends StatelessWidget {
     final code = error?.errorCode ?? 'ERROR';
     final isVersionMismatch = code == 'TEMPLATE_VERSION_MISMATCH';
 
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          StatusBanner(
-            tone: error?.isTimeout == true ? BannerTone.warning : BannerTone.error,
-            title: 'Absensi Gagal ($code)',
-            message: error?.message ?? 'Terjadi kesalahan saat memproses absensi.',
-          ),
-          const SizedBox(height: 24),
-          if (isVersionMismatch) ...[
-            PrimaryButton(
-              key: const Key('error_reenroll_button'),
-              label: 'Perbarui Wajah (RE_ENROLL)',
-              icon: Icons.face_retouching_natural,
-              onPressed: onGoReEnroll,
-            ),
-          ] else ...[
-            PrimaryButton(
-              key: const Key('error_retry_button'),
-              label: 'Coba Lagi',
-              icon: Icons.refresh,
-              onPressed: onRetry,
-            ),
-          ],
-          const SizedBox(height: 10),
-          SecondaryButton(
-            label: 'Kembali ke Beranda',
-            onPressed: onDone,
-          ),
-        ],
+    final friendlyTitle = switch (code) {
+      'SPOOF_DETECTED' => 'Verifikasi Anti-Spoofing Gagal',
+      'LIVENESS_FAILED' => 'Gerakan Liveness Belum Terpenuhi',
+      'NO_FACE_DETECTED' => 'Wajah Tidak Terdeteksi',
+      'MULTIPLE_FACES' => 'Terdeteksi Lebih dari 1 Wajah',
+      'LOW_FACE_QUALITY' => 'Kualitas Foto Belum Memadai',
+      'SERVICE_TIMEOUT' => 'Server Sedang Lambat',
+      'HOLIDAY' => 'Hari Libur Aktif',
+      'NON_WORKING_DAY' => 'Bukan Hari Kerja',
+      'TEMPLATE_VERSION_MISMATCH' => 'Template Wajah Perlu Diperbarui',
+      _ => 'Absensi Belum Berhasil',
+    };
+
+    return SingleChildScrollView(
+      child: EmptyErrorState(
+        icon: error?.isTimeout == true
+            ? Icons.schedule
+            : Icons.error_outline,
+        tone: error?.isTimeout == true ? BadgeTone.warning : BadgeTone.error,
+        title: friendlyTitle,
+        codeLabel: code,
+        message: error?.message ?? 'Terjadi kesalahan saat memproses absensi.',
+        primaryActionKey: Key(
+          isVersionMismatch ? 'error_reenroll_button' : 'error_retry_button',
+        ),
+        primaryActionLabel:
+            isVersionMismatch ? 'Perbarui Data Wajah' : 'Coba Lagi',
+        primaryActionIcon:
+            isVersionMismatch ? Icons.face_retouching_natural : Icons.refresh,
+        onPrimaryAction: isVersionMismatch ? onGoReEnroll : onRetry,
+        secondaryActionLabel: 'Kembali ke Beranda',
+        onSecondaryAction: onDone,
       ),
-    );
-  }
-}
-
-class _ScoreRow extends StatelessWidget {
-  const _ScoreRow({
-    required this.label,
-    required this.value,
-  });
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-          ),
-        ),
-        Text(
-          value,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-        ),
-      ],
     );
   }
 }

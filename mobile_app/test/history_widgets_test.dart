@@ -58,16 +58,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Absen Masuk • 2026-12-21 (07:55)'), findsOneWidget);
+      expect(find.text('Senin, 21 Des 2026'), findsOneWidget);
+      expect(find.text('Absen Masuk'), findsOneWidget);
+      expect(find.text('07:55 WIB'), findsOneWidget);
       expect(find.text('ACCEPT'), findsOneWidget);
       expect(find.text('Tepat Waktu'), findsOneWidget);
       expect(find.text('0.845'), findsOneWidget);
       expect(find.text('0.932'), findsOneWidget);
 
-      expect(find.text('Absen Pulang • 2026-12-21 (16:40)'), findsOneWidget);
+      expect(find.text('Absen Pulang'), findsOneWidget);
+      expect(find.text('16:40 WIB'), findsOneWidget);
       expect(find.text('SOFT_REJECT'), findsOneWidget);
-      expect(find.text('Review Admin telah diajukan'), findsOneWidget);
-      expect(find.text('Kode: SOFT_REJECT_GREY_ZONE'), findsOneWidget);
+      expect(find.text('Review Admin diajukan'), findsOneWidget);
+      expect(find.text('SOFT_REJECT_GREY_ZONE'), findsOneWidget);
     });
 
     testWidgets('renders error banner on API failure', (tester) async {

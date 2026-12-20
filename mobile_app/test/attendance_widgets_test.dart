@@ -96,7 +96,8 @@ void main() {
           .handleCameraCompleted(_fakeSession());
       await tester.pumpAndSettle();
 
-      expect(find.text('Absen Masuk Diterima (ACCEPT)'), findsOneWidget);
+      expect(find.text('Absen Masuk Berhasil Dicatat'), findsOneWidget);
+      expect(find.text('ACCEPT'), findsOneWidget);
       expect(find.text('Tepat Waktu'), findsOneWidget);
       expect(find.text('0.812'), findsOneWidget);
       expect(find.text('0.945'), findsOneWidget);
@@ -135,7 +136,8 @@ void main() {
           .handleCameraCompleted(_fakeSession());
       await tester.pumpAndSettle();
 
-      expect(find.text('Verifikasi Ragu-Ragu (SOFT_REJECT)'), findsOneWidget);
+      expect(find.text('Verifikasi Perlu Konfirmasi'), findsOneWidget);
+      expect(find.text('SOFT_REJECT'), findsOneWidget);
       expect(find.byKey(const Key('attendance_retry_button')), findsOneWidget);
       expect(find.byKey(const Key('request_review_button')), findsOneWidget);
       expect(find.byKey(const Key('suggest_reenroll_button')), findsOneWidget);
@@ -172,8 +174,8 @@ void main() {
           .handleCameraCompleted(_fakeSession());
       await tester.pumpAndSettle();
 
-      expect(find.text('Wajah Tidak Cocok (REJECT)'), findsOneWidget);
-      expect(find.textContaining('FACE_MISMATCH'), findsOneWidget);
+      expect(find.text('Wajah Tidak Cocok'), findsOneWidget);
+      expect(find.text('FACE_MISMATCH'), findsOneWidget);
       expect(find.byKey(const Key('attendance_retry_button')), findsOneWidget);
     });
 
@@ -206,7 +208,8 @@ void main() {
           .handleCameraCompleted(_fakeSession());
       await tester.pumpAndSettle();
 
-      expect(find.text('Absensi Gagal (SPOOF_DETECTED)'), findsOneWidget);
+      expect(find.text('Verifikasi Anti-Spoofing Gagal'), findsOneWidget);
+      expect(find.text('SPOOF_DETECTED'), findsOneWidget);
       expect(find.byKey(const Key('error_retry_button')), findsOneWidget);
     });
   });

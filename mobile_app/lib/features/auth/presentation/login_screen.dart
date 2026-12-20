@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/theme_mode_provider.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/server_settings_sheet.dart';
+import '../../../core/widgets/status_badge.dart';
 import '../../../core/widgets/status_banner.dart';
 import 'auth_providers.dart';
 
@@ -63,166 +67,271 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final config = ref.watch(appConfigProvider);
     final loginState = ref.watch(loginControllerProvider);
+    final themeMode = ref.watch(themeModeProvider);
+    final isDark = themeMode == ThemeMode.dark;
+    final semantic = context.semantic;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(AppConfig.appName),
-        actions: [
-          IconButton(
-            tooltip: 'Pengaturan Server',
-            icon: const Icon(Icons.settings_ethernet),
-            onPressed: () => ServerSettingsSheet.show(context),
-          ),
-        ],
-      ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(
-                    Icons.face_retouching_natural,
-                    size: 36,
-                    color: Theme.of(context).colorScheme.onPrimaryContainer,
-                  ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xl,
+                vertical: AppSpacing.md,
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight - (AppSpacing.md * 2),
                 ),
-                const SizedBox(height: 18),
-                Text(
-                  'Masuk ke Akun Karyawan',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                child: IntrinsicHeight(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          StatusBadge(
+                            label: AppConfig.appName,
+                            icon: Icons.verified_user_outlined,
+                            tone: BadgeTone.neutral,
+                          ),
+                          const Spacer(),
+                          IconButton(
+                            tooltip:
+                                isDark ? 'Mode Terang' : 'Mode Gelap',
+                            icon: Icon(
+                              isDark
+                                  ? Icons.light_mode_outlined
+                                  : Icons.dark_mode_outlined,
+                            ),
+                            onPressed: () =>
+                                ref.read(themeModeProvider.notifier).toggle(),
+                          ),
+                          IconButton(
+                            tooltip: 'Pengaturan Server',
+                            icon: const Icon(Icons.settings_ethernet),
+                            onPressed: () => ServerSettingsSheet.show(context),
+                          ),
+                        ],
                       ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Gunakan email atau NIK serta kata sandi yang terdaftar dari Admin.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      const SizedBox(height: AppSpacing.xxl),
+                      Center(
+                        child: Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            color: colorScheme.primary,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Icon(
+                            Icons.face_retouching_natural,
+                            size: 32,
+                            color: colorScheme.onPrimary,
+                          ),
+                        ),
                       ),
-                ),
-                const SizedBox(height: 20),
-                if (loginState.error != null) ...[
-                  StatusBanner(
-                    tone: BannerTone.error,
-                    title: 'Login Gagal',
-                    message: loginState.error!.message,
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                TextFormField(
-                  key: const Key('login_identifier_field'),
-                  controller: _loginController,
-                  enabled: !loginState.isSubmitting,
-                  textInputAction: TextInputAction.next,
-                  keyboardType: TextInputType.emailAddress,
-                  autocorrect: false,
-                  decoration: const InputDecoration(
-                    labelText: 'Email atau NIK',
-                    hintText: 'Contoh: user@perusahaan.test atau EMP001',
-                    prefixIcon: Icon(Icons.person_outline),
-                    border: OutlineInputBorder(),
-                  ),
-                  onChanged: (_) =>
-                      ref.read(loginControllerProvider.notifier).clearError(),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Email atau NIK wajib diisi.';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  key: const Key('login_password_field'),
-                  controller: _passwordController,
-                  enabled: !loginState.isSubmitting,
-                  obscureText: _obscurePassword,
-                  textInputAction: TextInputAction.done,
-                  onFieldSubmitted: (_) => _submit(),
-                  decoration: InputDecoration(
-                    labelText: 'Kata Sandi',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      tooltip: _obscurePassword
-                          ? 'Tampilkan kata sandi'
-                          : 'Sembunyikan kata sandi',
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
+                      const SizedBox(height: AppSpacing.lg),
+                      Text(
+                        'Masuk ke Akun Karyawan',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.headlineSmall,
                       ),
-                      onPressed: () {
-                        setState(() {
-                          _obscurePassword = !_obscurePassword;
-                        });
-                      },
-                    ),
-                  ),
-                  onChanged: (_) =>
-                      ref.read(loginControllerProvider.notifier).clearError(),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Kata sandi wajib diisi.';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 20),
-                PrimaryButton(
-                  key: const Key('login_submit_button'),
-                  label: 'Masuk',
-                  icon: Icons.login,
-                  isLoading: loginState.isSubmitting,
-                  onPressed: _submit,
-                ),
-                const SizedBox(height: 18),
-                StatusBanner(
-                  tone: BannerTone.info,
-                  title: 'Server API Aktif',
-                  message: config.baseUrl,
-                  actionLabel: 'Ubah / Tes Koneksi Server',
-                  onAction: () => ServerSettingsSheet.show(context),
-                ),
-                if (config.isTestModeUnlocked) ...[
-                  const SizedBox(height: 10),
-                  StatusBanner(
-                    tone: BannerTone.warning,
-                    title: 'Mode Uji Skripsi Aktif',
-                    message:
-                        'Label aktif: ${config.selectedTestLabel ?? "Belum dipilih"}',
-                  ),
-                ],
-                const SizedBox(height: 28),
-                Center(
-                  child: GestureDetector(
-                    onTap: _handleVersionTap,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        '${AppConfig.appName} v${AppConfig.appVersion} • FurgeTech',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'Gunakan email atau NIK serta kata sandi yang diberikan Admin.',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: semantic.textSecondary,
                             ),
                       ),
-                    ),
+                      const SizedBox(height: AppSpacing.xxl),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.xl),
+                          child: Form(
+                            key: _formKey,
+                            child: AutofillGroup(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (loginState.error != null) ...[
+                                    StatusBanner(
+                                      tone: BannerTone.error,
+                                      title: 'Login Gagal',
+                                      message: loginState.error!.message,
+                                      compact: true,
+                                    ),
+                                    const SizedBox(height: AppSpacing.lg),
+                                  ],
+                                  TextFormField(
+                                    key: const Key('login_identifier_field'),
+                                    controller: _loginController,
+                                    enabled: !loginState.isSubmitting,
+                                    textInputAction: TextInputAction.next,
+                                    keyboardType: TextInputType.emailAddress,
+                                    autofillHints: const [
+                                      AutofillHints.username,
+                                      AutofillHints.email,
+                                    ],
+                                    autocorrect: false,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Email atau NIK',
+                                      hintText: 'user@perusahaan.test / EMP001',
+                                      prefixIcon: Icon(Icons.person_outline),
+                                    ),
+                                    onChanged: (_) => ref
+                                        .read(loginControllerProvider.notifier)
+                                        .clearError(),
+                                    validator: (value) {
+                                      if (value == null ||
+                                          value.trim().isEmpty) {
+                                        return 'Email atau NIK wajib diisi.';
+                                      }
+                                      return null;
+                                    },
+                                  ),
+                                  const SizedBox(height: AppSpacing.md),
+                                  TextFormField(
+                                    key: const Key('login_password_field'),
+                                    controller: _passwordController,
+                                    enabled: !loginState.isSubmitting,
+                                    obscureText: _obscurePassword,
+                                    textInputAction: TextInputAction.done,
+                                    autofillHints: const [
+                                      AutofillHints.password,
+                                    ],
+                                    onFieldSubmitted: (_) => _submit(),
+                                    decoration: InputDecoration(
+                                      labelText: 'Kata Sandi',
+                                      prefixIcon:
+                                          const Icon(Icons.lock_outline),
+                                      suffixIcon: IconButton(
+                                        tooltip: _obscurePassword
+                                            ? 'Tampilkan kata sandi'
+                                            : 'Sembunyikan kata sandi',
+                                        icon: Icon(
+                                          _obscurePassword
+                                              ? Icons.visibility_outlined
+                                              : Icons.visibility_off_outlined,
+                                        ),
+                                        onPressed: () {
+                                          setState(() {
+                                            _obscurePassword =
+                                                !_obscurePassword;
+                                          });
+                                        },
+                                      ),
+                                    ),
+                                    onChanged: (_) => ref
+                                        .read(loginControllerProvider.notifier)
+                                        .clearError(),
+                                    validator: (value) {
+                                      if (value == null || value.isEmpty) {
+                                        return 'Kata sandi wajib diisi.';
+                                      }
+                                      return null;
+                                    },
+                                  ),
+                                  const SizedBox(height: AppSpacing.xl),
+                                  PrimaryButton(
+                                    key: const Key('login_submit_button'),
+                                    label: 'Masuk',
+                                    icon: Icons.login,
+                                    isLoading: loginState.isSubmitting,
+                                    onPressed: _submit,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (config.isTestModeUnlocked) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        StatusBanner(
+                          tone: BannerTone.warning,
+                          compact: true,
+                          title: 'Mode Uji Skripsi Aktif',
+                          message:
+                              'Label aktif: ${config.selectedTestLabel ?? "Belum dipilih"}',
+                          actionLabel: 'Atur',
+                          onAction: () => ServerSettingsSheet.show(context),
+                        ),
+                      ],
+                      const Spacer(),
+                      const SizedBox(height: AppSpacing.xl),
+                      Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: AppRadius.control,
+                          onTap: () => ServerSettingsSheet.show(context),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: semantic.surface,
+                              borderRadius: AppRadius.control,
+                              border: Border.all(color: semantic.border),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.dns_outlined,
+                                  size: 16,
+                                  color: semantic.textMuted,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    config.baseUrl,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.copyWith(
+                                          color: semantic.textSecondary,
+                                          fontFamily: 'monospace',
+                                        ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Ubah',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelMedium
+                                      ?.copyWith(
+                                        color: semantic.textPrimary,
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Center(
+                        child: GestureDetector(
+                          onTap: _handleVersionTap,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Text(
+                              '${AppConfig.appName} v${AppConfig.appVersion} • FurgeTech',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         ),
       ),
     );

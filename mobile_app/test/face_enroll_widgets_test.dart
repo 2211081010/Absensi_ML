@@ -104,7 +104,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.text('Kata sandi wajib diisi untuk RE_ENROLL.'),
+        find.text('Kata sandi wajib diisi untuk pembaruan wajah.'),
         findsOneWidget,
       );
     });
@@ -140,7 +140,8 @@ void main() {
       await notifier.handleCameraCompleted(_fakeSession());
       await tester.pumpAndSettle();
 
-      expect(find.text('Proses Gagal (INVALID_PASSWORD)'), findsOneWidget);
+      expect(find.text('Kata Sandi Tidak Sesuai'), findsOneWidget);
+      expect(find.text('INVALID_PASSWORD'), findsOneWidget);
       expect(find.byKey(const Key('retry_password_button')), findsOneWidget);
     });
 
@@ -175,7 +176,8 @@ void main() {
       await notifier.handleCameraCompleted(_fakeSession());
       await tester.pumpAndSettle();
 
-      expect(find.text('Proses Gagal (SPOOF_DETECTED)'), findsOneWidget);
+      expect(find.text('Wajah Tidak Terverifikasi Asli'), findsOneWidget);
+      expect(find.text('SPOOF_DETECTED'), findsOneWidget);
       expect(find.byKey(const Key('retry_camera_button')), findsOneWidget);
     });
   });

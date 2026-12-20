@@ -1,5 +1,6 @@
 import 'package:absensi_wajah/core/errors/api_error.dart';
 import 'package:absensi_wajah/core/security/secure_storage_service.dart';
+import 'package:absensi_wajah/core/theme/app_theme.dart';
 import 'package:absensi_wajah/features/auth/data/auth_repository.dart';
 import 'package:absensi_wajah/features/auth/models/auth_models.dart';
 import 'package:absensi_wajah/features/auth/presentation/auth_providers.dart';
@@ -97,7 +98,7 @@ void main() {
             secureStorageProvider.overrideWithValue(storage),
             authRepositoryProvider.overrideWithValue(_FakeAuthRepository()),
           ],
-          child: const MaterialApp(home: LoginScreen()),
+          child: MaterialApp(theme: AppTheme.light(), home: const LoginScreen()),
         ),
       );
 
@@ -124,7 +125,7 @@ void main() {
               ),
             ),
           ],
-          child: const MaterialApp(home: LoginScreen()),
+          child: MaterialApp(theme: AppTheme.light(), home: const LoginScreen()),
         ),
       );
 
@@ -162,7 +163,7 @@ void main() {
               ),
             ),
           ],
-          child: const MaterialApp(home: HomeScreen()),
+          child: MaterialApp(theme: AppTheme.light(), home: const HomeScreen()),
         ),
       );
       await tester.pumpAndSettle();
@@ -208,7 +209,7 @@ void main() {
               ),
             ),
           ],
-          child: const MaterialApp(home: HomeScreen()),
+          child: MaterialApp(theme: AppTheme.light(), home: const HomeScreen()),
         ),
       );
       await tester.pumpAndSettle();
@@ -251,13 +252,15 @@ void main() {
               ),
             ),
           ],
-          child: const MaterialApp(home: HomeScreen()),
+          child: MaterialApp(theme: AppTheme.light(), home: const HomeScreen()),
         ),
       );
       await tester.pumpAndSettle();
 
       expect(find.text('Wajah Belum Aktif'), findsOneWidget);
-      expect(find.text('Daftar Wajah (INITIAL)'), findsOneWidget);
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(find.text('Daftar Wajah'), findsOneWidget);
     });
   });
 }

@@ -4,7 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/app_config.dart';
 import '../errors/api_error.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
 import 'app_buttons.dart';
+import 'status_badge.dart';
 import 'status_banner.dart';
 
 class ServerSettingsSheet extends ConsumerStatefulWidget {
@@ -31,6 +34,7 @@ class _ServerSettingsSheetState extends ConsumerState<ServerSettingsSheet> {
   bool _isSaving = false;
   String? _statusMessage;
   BannerTone _statusTone = BannerTone.info;
+  int? _lastLatencyMs;
 
   @override
   void initState() {
@@ -50,8 +54,10 @@ class _ServerSettingsSheetState extends ConsumerState<ServerSettingsSheet> {
     setState(() {
       _isTesting = true;
       _statusMessage = null;
+      _lastLatencyMs = null;
     });
 
+    final stopwatch = Stopwatch()..start();
     try {
       final normalized = AppConfig.normalizeBaseUrl(_urlController.text);
       final probeDio = Dio(
@@ -63,9 +69,11 @@ class _ServerSettingsSheetState extends ConsumerState<ServerSettingsSheet> {
         ),
       );
       final response = await probeDio.get<Map<String, dynamic>>('/api/v1/ping');
+      stopwatch.stop();
       final ok = response.statusCode == 200 && response.data?['status'] == 'ok';
       if (!mounted) return;
       setState(() {
+        _lastLatencyMs = stopwatch.elapsedMilliseconds;
         _statusTone = ok ? BannerTone.success : BannerTone.warning;
         _statusMessage = ok
             ? 'Koneksi berhasil ke $normalized/api/v1/ping.'
@@ -129,6 +137,7 @@ class _ServerSettingsSheetState extends ConsumerState<ServerSettingsSheet> {
     final defaultUrl = ref.read(appConfigProvider).baseUrl;
     _urlController.text = defaultUrl;
     setState(() {
+      _lastLatencyMs = null;
       _statusTone = BannerTone.info;
       _statusMessage = 'Alamat server dikembalikan ke default ($defaultUrl).';
     });
@@ -137,29 +146,67 @@ class _ServerSettingsSheetState extends ConsumerState<ServerSettingsSheet> {
   @override
   Widget build(BuildContext context) {
     final config = ref.watch(appConfigProvider);
+    final semantic = context.semantic;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 4, 20, bottomInset + 20),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.xl,
+        AppSpacing.xs,
+        AppSpacing.xl,
+        bottomInset + AppSpacing.xl,
+      ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Pengaturan Server API',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: semantic.surfaceSubtle,
+                    borderRadius: AppRadius.control,
+                    border: Border.all(color: semantic.border),
                   ),
+                  child: const Icon(Icons.dns_outlined, size: 20),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Pengaturan Server API',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      Text(
+                        'Gateway Laravel untuk autentikasi & biometrik',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                if (_lastLatencyMs != null)
+                  StatusBadge(
+                    label: '${_lastLatencyMs}ms',
+                    tone: _statusTone == BannerTone.success
+                        ? BadgeTone.success
+                        : BadgeTone.warning,
+                    showDot: true,
+                    monospace: true,
+                  ),
+              ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.lg),
             Text(
-              'Gunakan URL Gateway Laravel (HTTPS untuk domain publik/tunnel, atau IP lokal dev seperti 10.0.2.2:8000 / 127.0.0.1:8000 via adb reverse).',
+              'Gunakan URL HTTPS untuk domain publik/tunnel, atau IP lokal dev (10.0.2.2:8000 / 127.0.0.1:8000 via adb reverse).',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    color: semantic.textSecondary,
                   ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.md),
             TextField(
               controller: _urlController,
               keyboardType: TextInputType.url,
@@ -167,7 +214,7 @@ class _ServerSettingsSheetState extends ConsumerState<ServerSettingsSheet> {
               decoration: const InputDecoration(
                 labelText: 'Base URL Laravel',
                 hintText: 'http://10.0.2.2:8000',
-                prefixIcon: Icon(Icons.dns_outlined),
+                prefixIcon: Icon(Icons.link),
               ),
             ),
             const SizedBox(height: 10),
@@ -176,11 +223,13 @@ class _ServerSettingsSheetState extends ConsumerState<ServerSettingsSheet> {
               runSpacing: 6,
               children: [
                 ActionChip(
+                  avatar: const Icon(Icons.phone_android, size: 15),
                   label: const Text('Emulator (10.0.2.2:8000)'),
                   onPressed: () =>
                       _urlController.text = 'http://10.0.2.2:8000',
                 ),
                 ActionChip(
+                  avatar: const Icon(Icons.usb, size: 15),
                   label: const Text('ADB Reverse (127.0.0.1:8000)'),
                   onPressed: () =>
                       _urlController.text = 'http://127.0.0.1:8000',
@@ -188,55 +237,86 @@ class _ServerSettingsSheetState extends ConsumerState<ServerSettingsSheet> {
               ],
             ),
             if (config.isTestModeUnlocked) ...[
-              const SizedBox(height: 16),
-              const Divider(),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Mode Uji Evaluasi Skripsi (test_label)',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => ref
-                        .read(appConfigProvider.notifier)
-                        .setTestModeUnlocked(false),
-                    child: const Text('Kunci'),
-                  ),
-                ],
-              ),
-              DropdownButtonFormField<String>(
-                isExpanded: true,
-                initialValue: config.selectedTestLabel ?? '',
-                decoration: const InputDecoration(
-                  labelText: 'Label Skenario Uji Default',
+              const SizedBox(height: AppSpacing.lg),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: semantic.warning.bg.withValues(alpha: 0.6),
+                  borderRadius: AppRadius.control,
+                  border: Border.all(color: semantic.warning.border),
                 ),
-                items: [
-                  const DropdownMenuItem<String>(
-                    value: '',
-                    child: Text('Tanpa Label (Produksi Normal)'),
-                  ),
-                  ...AppConfig.testLabels.map(
-                    (label) => DropdownMenuItem<String>(
-                      value: label,
-                      child: Text(label),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.science_outlined,
+                          size: 18,
+                          color: semantic.warning.fg,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Mode Uji Evaluasi Skripsi (test_label)',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleSmall
+                                ?.copyWith(
+                                  color: semantic.warning.fg,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: semantic.warning.fg,
+                            minimumSize: const Size(0, 32),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          onPressed: () => ref
+                              .read(appConfigProvider.notifier)
+                              .setTestModeUnlocked(false),
+                          child: const Text('Kunci'),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-                onChanged: (val) => ref
-                    .read(appConfigProvider.notifier)
-                    .setSelectedTestLabel(val),
+                    const SizedBox(height: AppSpacing.sm),
+                    DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      initialValue: config.selectedTestLabel ?? '',
+                      decoration: const InputDecoration(
+                        labelText: 'Label Skenario Uji Default',
+                      ),
+                      items: [
+                        const DropdownMenuItem<String>(
+                          value: '',
+                          child: Text('Tanpa Label (Produksi Normal)'),
+                        ),
+                        ...AppConfig.testLabels.map(
+                          (label) => DropdownMenuItem<String>(
+                            value: label,
+                            child: Text(label),
+                          ),
+                        ),
+                      ],
+                      onChanged: (val) => ref
+                          .read(appConfigProvider.notifier)
+                          .setSelectedTestLabel(val),
+                    ),
+                  ],
+                ),
               ),
             ],
             if (_statusMessage != null) ...[
-              const SizedBox(height: 14),
-              StatusBanner(message: _statusMessage!, tone: _statusTone),
+              const SizedBox(height: AppSpacing.md),
+              StatusBanner(
+                message: _statusMessage!,
+                tone: _statusTone,
+                compact: true,
+              ),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             Row(
               children: [
                 Expanded(
@@ -259,11 +339,12 @@ class _ServerSettingsSheetState extends ConsumerState<ServerSettingsSheet> {
               ],
             ),
             if (config.isUsingCustomBaseUrl) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               Center(
-                child: TextButton(
+                child: TextButton.icon(
                   onPressed: _resetUrl,
-                  child: const Text('Reset ke URL Default'),
+                  icon: const Icon(Icons.restore, size: 16),
+                  label: const Text('Reset ke URL Default'),
                 ),
               ),
             ],
