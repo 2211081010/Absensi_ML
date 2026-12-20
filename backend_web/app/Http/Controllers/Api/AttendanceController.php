@@ -89,41 +89,59 @@ class AttendanceController extends Controller
             ? $this->policy->resolveAttendanceStatus($type, $capturedAt, $setting)
             : null;
 
-        $photoPath = $photo->store("attendances/{$user->id}/{$capturedAt->toDateString()}", 'local');
+        $dateStr = $capturedAt->toDateString();
+        $photoPath = $photo->store("attendances/{$user->id}/{$dateStr}", 'local');
+
+        $attributes = [
+            'template_id' => $template->id,
+            'model_version' => (string) ($aiResult['model_info']['version'] ?? $template->model_version),
+            'fas_model_version' => (string) ($aiResult['fas_info']['version'] ?? 'minifasnet_v2_onnx'),
+            'request_id' => $requestId,
+            'nonce' => (string) $request->validated('nonce'),
+            'device_id' => $deviceId,
+            'captured_at' => $capturedAt,
+            'cosine_similarity' => $aiResult['scores']['cosine_similarity'] ?? null,
+            'fas_score' => $aiResult['scores']['fas_score'] ?? null,
+            'det_score' => $aiResult['scores']['det_score'] ?? null,
+            'decision' => $decision,
+            'reason_code' => $aiResult['flags']['reason_code'] ?? null,
+            'attendance_status' => $attendanceStatus,
+            'is_outlier_suspect' => (bool) ($aiResult['flags']['is_outlier_suspect'] ?? false),
+            'suggest_re_enrollment' => (bool) ($aiResult['flags']['suggest_re_enrollment'] ?? false),
+            'photo_path' => $photoPath,
+            'bbox_json' => $aiResult['geometry']['bbox'] ?? null,
+            'landmarks_json' => $aiResult['geometry']['landmarks'] ?? null,
+            'timing_ms_json' => $aiResult['timing_ms'] ?? null,
+            'test_label' => $request->validated('test_label'),
+        ];
+
+        $oldPhotoPath = null;
 
         try {
-            $event = AttendanceEvent::query()->updateOrCreate(
-                [
+            $event = AttendanceEvent::query()
+                ->where('user_id', $user->id)
+                ->whereDate('date', $dateStr)
+                ->where('type', $type->value)
+                ->first();
+
+            $oldPhotoPath = $event?->photo_path;
+
+            if ($event !== null) {
+                $event->update($attributes);
+            } else {
+                $event = AttendanceEvent::query()->create(array_merge([
                     'user_id' => $user->id,
-                    'date' => $capturedAt->toDateString(),
+                    'date' => $dateStr,
                     'type' => $type->value,
-                ],
-                [
-                    'template_id' => $template->id,
-                    'model_version' => (string) ($aiResult['model_info']['version'] ?? $template->model_version),
-                    'fas_model_version' => (string) ($aiResult['fas_info']['version'] ?? 'minifasnet_v2_onnx'),
-                    'request_id' => $requestId,
-                    'nonce' => (string) $request->validated('nonce'),
-                    'device_id' => $deviceId,
-                    'captured_at' => $capturedAt,
-                    'cosine_similarity' => $aiResult['scores']['cosine_similarity'] ?? null,
-                    'fas_score' => $aiResult['scores']['fas_score'] ?? null,
-                    'det_score' => $aiResult['scores']['det_score'] ?? null,
-                    'decision' => $decision,
-                    'reason_code' => $aiResult['flags']['reason_code'] ?? null,
-                    'attendance_status' => $attendanceStatus,
-                    'is_outlier_suspect' => (bool) ($aiResult['flags']['is_outlier_suspect'] ?? false),
-                    'suggest_re_enrollment' => (bool) ($aiResult['flags']['suggest_re_enrollment'] ?? false),
-                    'photo_path' => $photoPath,
-                    'bbox_json' => $aiResult['geometry']['bbox'] ?? null,
-                    'landmarks_json' => $aiResult['geometry']['landmarks'] ?? null,
-                    'timing_ms_json' => $aiResult['timing_ms'] ?? null,
-                    'test_label' => $request->validated('test_label'),
-                ],
-            );
+                ], $attributes));
+            }
         } catch (\Throwable $e) {
             Storage::disk('local')->delete($photoPath);
             throw $e;
+        }
+
+        if ($oldPhotoPath && $oldPhotoPath !== $photoPath) {
+            Storage::disk('local')->delete($oldPhotoPath);
         }
 
         return response()->json((new AttendanceEventResource($event))->resolve());
