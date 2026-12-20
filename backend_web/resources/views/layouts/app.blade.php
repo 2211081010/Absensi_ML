@@ -54,10 +54,10 @@
                 @if ($navIsAdmin)
                     <flux:sidebar.group heading="Manajemen" class="grid">
                         <flux:sidebar.item icon="users" :href="route('admin.users')" :current="request()->routeIs('admin.users')" wire:navigate>
-                            Karyawan &amp; Akun
+                            Karyawan Akun
                         </flux:sidebar.item>
                         <flux:sidebar.item icon="cog-6-tooth" :href="route('admin.settings')" :current="request()->routeIs('admin.settings')" wire:navigate>
-                            Jadwal &amp; Threshold
+                            Jadwal Threshold
                         </flux:sidebar.item>
                         <flux:sidebar.item icon="calendar-days" :href="route('admin.holidays')" :current="request()->routeIs('admin.holidays')" wire:navigate>
                             Hari Libur
@@ -66,7 +66,7 @@
                 @endif
 
                 @if ($navIsAdmin)
-                    <flux:sidebar.group heading="Biometrik &amp; Audit" class="grid">
+                    <flux:sidebar.group heading="Biometrik Audit" class="grid">
                         <flux:sidebar.item icon="identification" :href="route('admin.face-audit')" :current="request()->routeIs('admin.face-audit')" wire:navigate>
                             Audit Wajah
                         </flux:sidebar.item>
@@ -82,7 +82,7 @@
                         </flux:sidebar.item>
                     </flux:sidebar.group>
 
-                    <flux:sidebar.group heading="Laporan &amp; Evaluasi" class="grid">
+                    <flux:sidebar.group heading="Laporan Evaluasi" class="grid">
                         <flux:sidebar.item icon="chart-bar" :href="route('admin.reports')" :current="request()->routeIs('admin.reports')" wire:navigate>
                             Laporan Kehadiran
                         </flux:sidebar.item>
@@ -143,7 +143,7 @@
 
             <footer class="mx-auto mt-10 w-full max-w-7xl border-t border-zinc-200/80 pt-4 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span>Portal Absensi Pengenalan Wajah &bull; CNN (SCRFD + ArcFace) &amp; Hybrid Liveness</span>
+                    <span>Portal Absensi Pengenalan Wajah &bull; CNN (SCRFD + ArcFace) Hybrid Liveness</span>
                     <span class="font-mono text-zinc-400 dark:text-zinc-500">Single-Tenant &bull; API v1</span>
                 </div>
             </footer>
