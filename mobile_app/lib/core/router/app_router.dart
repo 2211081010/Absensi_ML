@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,6 +7,7 @@ import '../../features/auth/presentation/home_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/face_enroll/models/face_enroll_models.dart';
 import '../../features/face_enroll/presentation/face_enroll_screen.dart';
+import '../../features/history/presentation/history_screen.dart';
 import '../security/auth_session_provider.dart';
 
 class AppRoutes {
@@ -64,34 +64,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.history,
-        builder: (_, __) => const _PlaceholderScreen(
-          title: 'Riwayat Kehadiran',
-          subtitle: 'Daftar log check-in/check-out akan dibangun pada Task 3.6.',
-        ),
+        builder: (_, __) => const HistoryScreen(),
       ),
     ],
   );
 });
-
-class _PlaceholderScreen extends StatelessWidget {
-  const _PlaceholderScreen({
-    required this.title,
-    required this.subtitle,
-  });
-
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(subtitle, textAlign: TextAlign.center),
-        ),
-      ),
-    );
-  }
-}
