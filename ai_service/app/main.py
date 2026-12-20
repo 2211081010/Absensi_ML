@@ -1,6 +1,8 @@
 """Entry point FastAPI AI Service dengan lifespan warm-up CNN dan endpoint /health."""
 
 from contextlib import asynccontextmanager
+import os
+import time
 from typing import AsyncIterator
 
 from fastapi import FastAPI, Request
@@ -13,9 +15,19 @@ from app.services.anti_spoof import AntiSpoofEngine
 from app.services.face_engine import FaceEngine
 
 
+def _apply_timezone(tz_name: str) -> None:
+    """Menerapkan zona waktu proses (efektif penuh di Linux/Colab)."""
+    if not tz_name:
+        return
+    os.environ["TZ"] = tz_name
+    if hasattr(time, "tzset"):
+        time.tzset()
+
+
 def create_app(skip_warmup: bool = False) -> FastAPI:
     """Factory FastAPI app agar mudah diuji (skip_warmup=True pada unit test lokal)."""
     settings = get_settings()
+    _apply_timezone(settings.timezone)
 
     @asynccontextmanager
     async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:

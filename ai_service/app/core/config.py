@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     # Identitas layanan
     app_name: str = "Absensi AI Service"
     log_level: str = "INFO"
+    timezone: str = "Asia/Jakarta"
 
     # Autentikasi internal (Laravel -> FastAPI)
     internal_api_token: str = Field(default="")

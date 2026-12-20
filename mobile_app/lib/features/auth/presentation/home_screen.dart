@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/errors/api_error.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/utils/jakarta_time.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/server_settings_sheet.dart';
 import '../../../core/widgets/status_banner.dart';
@@ -306,8 +307,8 @@ class _ScheduleAndTodayCard extends StatelessWidget {
   String _formatEventLabel(TodayAttendanceSummary? event) {
     if (event == null) return 'Belum absen';
     final statusText = event.attendanceStatus ?? event.decision;
-    if (event.capturedAt != null && event.capturedAt!.length >= 16) {
-      final timePart = event.capturedAt!.substring(11, 16);
+    final timePart = formatJakartaTimeHHmm(event.capturedAt);
+    if (timePart != null) {
       return '$statusText ($timePart)';
     }
     return statusText;

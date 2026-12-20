@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import '../../../core/errors/api_error.dart';
+import '../../../core/utils/jakarta_time.dart';
 import '../../face_enroll/models/face_enroll_models.dart';
 import '../models/attendance_models.dart';
 
@@ -55,7 +56,7 @@ class AttendanceRepository {
         MapEntry('liveness_verified', livenessVerified ? '1' : '0'),
       );
       formData.fields.add(
-        MapEntry('captured_at', capturedAt.toIso8601String()),
+        MapEntry('captured_at', toJakartaIso8601(capturedAt)),
       );
 
       if (yawDeg != null) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/api_error.dart';
+import '../../../core/utils/jakarta_time.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/status_banner.dart';
 import '../../attendance/models/attendance_models.dart';
@@ -16,8 +17,7 @@ class HistoryScreen extends ConsumerWidget {
   }
 
   String _formatTime(String? iso) {
-    if (iso == null || iso.length < 16) return '-';
-    return iso.substring(11, 16);
+    return formatJakartaTimeHHmm(iso) ?? '-';
   }
 
   String _fmtScore(double? score) => score == null ? '-' : score.toStringAsFixed(3);
