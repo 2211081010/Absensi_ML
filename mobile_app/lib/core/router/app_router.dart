@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/home_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/face_enroll/models/face_enroll_models.dart';
+import '../../features/face_enroll/presentation/face_enroll_screen.dart';
 import '../security/auth_session_provider.dart';
 
 class AppRoutes {
@@ -46,10 +48,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.enroll,
-        builder: (_, __) => const _PlaceholderScreen(
-          title: 'Pendaftaran & Pembaruan Wajah',
-          subtitle: 'Alur INITIAL & RE_ENROLL akan dibangun pada Task 3.4.',
-        ),
+        builder: (_, state) {
+          final mode = EnrollMode.fromQuery(state.uri.queryParameters['mode']);
+          return FaceEnrollScreen(initialMode: mode);
+        },
       ),
       GoRoute(
         path: AppRoutes.attendance,
