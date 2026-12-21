@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -112,6 +113,9 @@ class AttendanceScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(attendanceControllerProvider(type));
     final notifier = ref.read(attendanceControllerProvider(type).notifier);
+    final config = ref.watch(appConfigProvider);
+    final isProbe = config.isEvaluationProbeActive;
+    final passiveCapture = config.isPassiveFasBypassActive;
 
     final isOverlayLoading = state.step == AttendanceStep.loadingChallenge ||
         state.step == AttendanceStep.submitting;
@@ -149,7 +153,13 @@ class AttendanceScreen extends ConsumerWidget {
                       LivenessChallengeType.turnLeft,
                       LivenessChallengeType.blink,
                     ],
-                title: 'Verifikasi ${type.label}',
+                title: isProbe
+                    ? 'Uji Sampel (${config.selectedTestLabel})'
+                    : 'Verifikasi ${type.label}',
+                passiveCaptureOnly: passiveCapture,
+                onReportTimeoutFailure: isProbe && !passiveCapture
+                    ? notifier.reportLivenessTimeoutFailure
+                    : null,
                 onCompleted: notifier.handleCameraCompleted,
               ),
             AttendanceStep.result => _DecisionResultView(
@@ -197,13 +207,18 @@ class _DecisionResultView extends StatelessWidget {
     final semantic = context.semantic;
     final capturedTime = formatJakartaTimeHHmm(result.capturedAt);
 
+    final isProbeResult = result.eventId == 0;
     final (icon, tone, badgeTone, title, subtitle) = switch (result.decision) {
       DecisionZone.accept || DecisionZone.overrideApproved => (
           Icons.check_circle,
           semantic.success,
           BadgeTone.success,
-          '${state.type.label} Berhasil Dicatat',
-          'Status ketepatan waktu: ${result.attendanceStatusLabel}.',
+          isProbeResult
+              ? 'Sampel Uji Berhasil Dicatat'
+              : '${state.type.label} Berhasil Dicatat',
+          isProbeResult
+              ? 'Tersimpan di log evaluasi tanpa mengubah kehadiran harian.'
+              : 'Status ketepatan waktu: ${result.attendanceStatusLabel}.',
         ),
       DecisionZone.softReject => (
           Icons.warning_amber_rounded,
@@ -371,20 +386,24 @@ class _DecisionResultView extends StatelessWidget {
           if (result.decision == DecisionZone.softReject) ...[
             PrimaryButton(
               key: const Key('attendance_retry_button'),
-              label: 'Coba Ulang Verifikasi',
+              label: isProbeResult
+                  ? 'Ambil Sampel Uji Berikutnya'
+                  : 'Coba Ulang Verifikasi',
               icon: Icons.refresh,
               onPressed: onRetry,
             ),
-            const SizedBox(height: 10),
-            SecondaryButton(
-              key: const Key('request_review_button'),
-              label: state.reviewSubmitted
-                  ? 'Review Sudah Diajukan'
-                  : 'Ajukan Review Admin',
-              icon: Icons.support_agent,
-              isLoading: state.isSubmittingReview,
-              onPressed: state.reviewSubmitted ? null : onRequestReview,
-            ),
+            if (!isProbeResult) ...[
+              const SizedBox(height: 10),
+              SecondaryButton(
+                key: const Key('request_review_button'),
+                label: state.reviewSubmitted
+                    ? 'Review Sudah Diajukan'
+                    : 'Ajukan Review Admin',
+                icon: Icons.support_agent,
+                isLoading: state.isSubmittingReview,
+                onPressed: state.reviewSubmitted ? null : onRequestReview,
+              ),
+            ],
             if (result.suggestReEnrollment) ...[
               const SizedBox(height: 10),
               SecondaryButton(
@@ -412,11 +431,25 @@ class _DecisionResultView extends StatelessWidget {
               onPressed: onDone,
             ),
           ] else ...[
-            PrimaryButton(
-              label: 'Kembali ke Beranda',
-              icon: Icons.home_outlined,
-              onPressed: onDone,
-            ),
+            if (isProbeResult) ...[
+              PrimaryButton(
+                key: const Key('probe_next_sample_button'),
+                label: 'Ambil Sampel Uji Berikutnya',
+                icon: Icons.camera_front_outlined,
+                onPressed: onRetry,
+              ),
+              const SizedBox(height: 10),
+              SecondaryButton(
+                label: 'Kembali ke Beranda',
+                icon: Icons.home_outlined,
+                onPressed: onDone,
+              ),
+            ] else
+              PrimaryButton(
+                label: 'Kembali ke Beranda',
+                icon: Icons.home_outlined,
+                onPressed: onDone,
+              ),
           ],
         ],
       ),

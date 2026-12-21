@@ -14,11 +14,13 @@ class AiServiceClient
     {
         $baseUrl = (string) config('services.ai_service.url');
         $token = (string) config('services.ai_service.token');
-        $timeout = (int) config('services.ai_service.timeout_seconds', 15);
+        $timeout = max(1, (int) config('services.ai_service.timeout_seconds', 15));
+        $connectTimeout = max(1, min($timeout, (int) config('services.ai_service.connect_timeout_seconds', 5)));
 
         return Http::baseUrl($baseUrl)
             ->withToken($token)
             ->acceptJson()
+            ->connectTimeout($connectTimeout)
             ->timeout($timeout);
     }
 

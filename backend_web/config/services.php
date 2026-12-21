@@ -38,8 +38,14 @@ return [
     'ai_service' => [
         'url' => rtrim((string) env('AI_SERVICE_URL', 'http://127.0.0.1:8000'), '/'),
         'token' => (string) env('INTERNAL_API_TOKEN', ''),
+        'connect_timeout_seconds' => (int) env('AI_SERVICE_CONNECT_TIMEOUT_SECONDS', 5),
         'timeout_seconds' => (int) env('AI_SERVICE_TIMEOUT_SECONDS', 15),
         'model_version' => (string) env('AI_SERVICE_MODEL_VERSION', 'buffalo_l'),
+    ],
+
+    'evaluation' => [
+        'enabled' => (bool) env('EVALUATION_MODE_ENABLED', false),
+        'save_debug_crops' => (bool) env('EVALUATION_SAVE_DEBUG_CROPS', false),
     ],
 
 ];

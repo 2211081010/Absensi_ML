@@ -2,15 +2,14 @@
 
 namespace App\Services;
 
-use App\Enums\VerificationDecision;
-use App\Models\AttendanceEvent;
+use App\Models\EvaluationLog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 class EvaluationCsvExporter
 {
     /**
-     * Kolom resmi CSV evaluasi Bab 4 skripsi sesuai PRD 2.
+     * Kolom resmi CSV evaluasi Bab 4 skripsi (18 kolom PRD 2 + 4 kolom metadata percobaan di akhir).
      *
      * @var list<string>
      */
@@ -33,12 +32,16 @@ class EvaluationCsvExporter
         'timing_total_ms',
         'model_version',
         'fas_model_version',
+        'http_status',
+        'active_liveness_passed',
+        'is_evaluation_probe',
+        'attendance_event_id',
     ];
 
     /**
-     * Membangun query dasar event untuk pratinjau maupun ekspor CSV.
+     * Membangun query dasar log evaluasi append-only untuk pratinjau maupun ekspor CSV.
      *
-     * @return Builder<AttendanceEvent>
+     * @return Builder<EvaluationLog>
      */
     public function filteredQuery(
         ?string $from = null,
@@ -46,8 +49,9 @@ class EvaluationCsvExporter
         ?int $userId = null,
         ?string $decision = null,
         ?string $testLabel = null,
+        ?string $mode = null,
     ): Builder {
-        return AttendanceEvent::query()
+        return EvaluationLog::query()
             ->with('user')
             ->when($from !== null && $from !== '', fn (Builder $q) => $q->whereDate('date', '>=', $from))
             ->when($to !== null && $to !== '', fn (Builder $q) => $q->whereDate('date', '<=', $to))
@@ -55,9 +59,18 @@ class EvaluationCsvExporter
             ->when($decision !== null && $decision !== '', fn (Builder $q) => $q->where('decision', $decision))
             ->when($testLabel !== null && $testLabel !== '', function (Builder $q) use ($testLabel): void {
                 if ($testLabel === '__unlabeled__') {
-                    $q->whereNull('test_label')->orWhere('test_label', '');
+                    $q->where(function (Builder $inner): void {
+                        $inner->whereNull('test_label')->orWhere('test_label', '');
+                    });
                 } else {
                     $q->where('test_label', $testLabel);
+                }
+            })
+            ->when($mode !== null && $mode !== '', function (Builder $q) use ($mode): void {
+                if ($mode === 'probe') {
+                    $q->where('is_evaluation_probe', true);
+                } elseif ($mode === 'official') {
+                    $q->where('is_evaluation_probe', false);
                 }
             })
             ->orderBy('id');
@@ -71,6 +84,8 @@ class EvaluationCsvExporter
      *   accept: int,
      *   soft_reject: int,
      *   reject: int,
+     *   hard_reject: int,
+     *   spoof_detected: int,
      *   override_approved: int,
      *   outlier_suspect: int,
      *   avg_cosine: float|null,
@@ -85,26 +100,29 @@ class EvaluationCsvExporter
         ?int $userId = null,
         ?string $decision = null,
         ?string $testLabel = null,
+        ?string $mode = null,
     ): array {
-        /** @var Collection<int, AttendanceEvent> $events */
-        $events = $this->filteredQuery($from, $to, $userId, $decision, $testLabel)->get();
+        /** @var Collection<int, EvaluationLog> $logs */
+        $logs = $this->filteredQuery($from, $to, $userId, $decision, $testLabel, $mode)->get();
 
-        $totalMsValues = $events
-            ->map(fn (AttendanceEvent $e) => $e->timing_ms_json['total'] ?? null)
+        $totalMsValues = $logs
+            ->map(fn (EvaluationLog $e) => $e->timing_ms_json['total'] ?? null)
             ->filter(fn ($v) => is_numeric($v))
             ->map(fn ($v) => (float) $v);
 
-        $cosines = $events->pluck('cosine_similarity')->filter(fn ($v) => $v !== null);
-        $fasScores = $events->pluck('fas_score')->filter(fn ($v) => $v !== null);
-        $detScores = $events->pluck('det_score')->filter(fn ($v) => $v !== null);
+        $cosines = $logs->pluck('cosine_similarity')->filter(fn ($v) => $v !== null);
+        $fasScores = $logs->pluck('fas_score')->filter(fn ($v) => $v !== null);
+        $detScores = $logs->pluck('det_score')->filter(fn ($v) => $v !== null);
 
         return [
-            'total' => $events->count(),
-            'accept' => $events->where('decision', VerificationDecision::ACCEPT)->count(),
-            'soft_reject' => $events->where('decision', VerificationDecision::SOFT_REJECT)->count(),
-            'reject' => $events->where('decision', VerificationDecision::REJECT)->count(),
-            'override_approved' => $events->where('decision', VerificationDecision::OVERRIDE_APPROVED)->count(),
-            'outlier_suspect' => $events->where('is_outlier_suspect', true)->count(),
+            'total' => $logs->count(),
+            'accept' => $logs->where('decision', 'ACCEPT')->count(),
+            'soft_reject' => $logs->where('decision', 'SOFT_REJECT')->count(),
+            'reject' => $logs->where('decision', 'REJECT')->count(),
+            'hard_reject' => $logs->where('decision', 'HARD_REJECT')->count(),
+            'spoof_detected' => $logs->where('reason_code', 'SPOOF_DETECTED')->count(),
+            'override_approved' => $logs->where('decision', 'OVERRIDE_APPROVED')->count(),
+            'outlier_suspect' => $logs->where('is_outlier_suspect', true)->count(),
             'avg_cosine' => $cosines->isNotEmpty() ? round((float) $cosines->avg(), 4) : null,
             'avg_fas' => $fasScores->isNotEmpty() ? round((float) $fasScores->avg(), 4) : null,
             'avg_det' => $detScores->isNotEmpty() ? round((float) $detScores->avg(), 4) : null,
@@ -124,45 +142,50 @@ class EvaluationCsvExporter
         ?int $userId = null,
         ?string $decision = null,
         ?string $testLabel = null,
+        ?string $mode = null,
     ): void {
         fputcsv($stream, self::HEADERS);
 
-        $this->filteredQuery($from, $to, $userId, $decision, $testLabel)
-            ->chunkById(500, function (Collection $events) use ($stream): void {
-                foreach ($events as $event) {
-                    fputcsv($stream, $this->mapEventToRow($event));
+        $this->filteredQuery($from, $to, $userId, $decision, $testLabel, $mode)
+            ->chunkById(500, function (Collection $logs) use ($stream): void {
+                foreach ($logs as $log) {
+                    fputcsv($stream, $this->mapLogToRow($log));
                 }
             });
     }
 
     /**
-     * Mengonversi 1 AttendanceEvent menjadi baris CSV sesuai kontrak kolom Bab 4.
+     * Mengonversi 1 EvaluationLog menjadi baris CSV sesuai kontrak kolom Bab 4.
      *
      * @return list<string>
      */
-    public function mapEventToRow(AttendanceEvent $event): array
+    public function mapLogToRow(EvaluationLog $log): array
     {
-        $timing = is_array($event->timing_ms_json) ? $event->timing_ms_json : [];
+        $timing = is_array($log->timing_ms_json) ? $log->timing_ms_json : [];
 
         return [
-            (string) $event->id,
-            (string) $event->user_id,
-            self::sanitizeCell($event->type?->value ?? ''),
-            $event->date?->toDateString() ?? '',
-            $this->formatMetric($event->cosine_similarity),
-            $this->formatMetric($event->fas_score),
-            $this->formatMetric($event->det_score),
-            self::sanitizeCell($event->decision?->value ?? ''),
-            self::sanitizeCell($event->reason_code ?? ''),
-            $event->is_outlier_suspect ? 'true' : 'false',
-            self::sanitizeCell($event->test_label ?? ''),
+            (string) $log->id,
+            (string) $log->user_id,
+            self::sanitizeCell($log->type?->value ?? ''),
+            $log->date?->toDateString() ?? '',
+            $this->formatMetric($log->cosine_similarity),
+            $this->formatMetric($log->fas_score),
+            $this->formatMetric($log->det_score),
+            self::sanitizeCell($log->decision ?? ''),
+            self::sanitizeCell($log->reason_code ?? ''),
+            $log->is_outlier_suspect ? 'true' : 'false',
+            self::sanitizeCell($log->test_label ?? ''),
             $this->formatTiming($timing['decode'] ?? null),
             $this->formatTiming($timing['fas'] ?? null),
             $this->formatTiming($timing['detect_align'] ?? null),
             $this->formatTiming($timing['embed'] ?? null),
             $this->formatTiming($timing['total'] ?? null),
-            self::sanitizeCell($event->model_version ?? ''),
-            self::sanitizeCell($event->fas_model_version ?? ''),
+            self::sanitizeCell($log->model_version ?? ''),
+            self::sanitizeCell($log->fas_model_version ?? ''),
+            (string) ($log->http_status ?? 200),
+            $log->active_liveness_passed ? 'true' : 'false',
+            $log->is_evaluation_probe ? 'true' : 'false',
+            $log->attendance_event_id !== null ? (string) $log->attendance_event_id : '',
         ];
     }
 

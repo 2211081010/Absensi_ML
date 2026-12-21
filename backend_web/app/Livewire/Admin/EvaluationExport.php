@@ -2,7 +2,7 @@
 
 namespace App\Livewire\Admin;
 
-use App\Models\AttendanceEvent;
+use App\Models\EvaluationLog;
 use App\Models\User;
 use App\Services\EvaluationCsvExporter;
 use Carbon\CarbonImmutable;
@@ -25,6 +25,8 @@ class EvaluationExport extends Component
     public string $decisionFilter = '';
 
     public string $testLabelFilter = '';
+
+    public string $modeFilter = '';
 
     public function updatingDateFrom(): void
     {
@@ -51,9 +53,14 @@ class EvaluationExport extends Component
         $this->resetPage();
     }
 
+    public function updatingModeFilter(): void
+    {
+        $this->resetPage();
+    }
+
     public function resetFilters(): void
     {
-        $this->reset(['dateFrom', 'dateTo', 'userId', 'decisionFilter', 'testLabelFilter']);
+        $this->reset(['dateFrom', 'dateTo', 'userId', 'decisionFilter', 'testLabelFilter', 'modeFilter']);
         $this->resetPage();
     }
 
@@ -73,6 +80,7 @@ class EvaluationExport extends Component
                     userId: $uid,
                     decision: $this->decisionFilter ?: null,
                     testLabel: $this->testLabelFilter ?: null,
+                    mode: $this->modeFilter ?: null,
                 );
                 fclose($handle);
             }
@@ -91,6 +99,7 @@ class EvaluationExport extends Component
             userId: $uid,
             decision: $this->decisionFilter ?: null,
             testLabel: $this->testLabelFilter ?: null,
+            mode: $this->modeFilter ?: null,
         );
 
         $events = $exporter->filteredQuery(
@@ -99,11 +108,12 @@ class EvaluationExport extends Component
             userId: $uid,
             decision: $this->decisionFilter ?: null,
             testLabel: $this->testLabelFilter ?: null,
+            mode: $this->modeFilter ?: null,
         )
-            ->orderByDesc('id')
+            ->reorder('id', 'desc')
             ->paginate(15);
 
-        $testLabels = AttendanceEvent::query()
+        $testLabels = EvaluationLog::query()
             ->whereNotNull('test_label')
             ->where('test_label', '!=', '')
             ->distinct()

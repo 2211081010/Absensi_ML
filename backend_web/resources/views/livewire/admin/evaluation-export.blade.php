@@ -2,7 +2,7 @@
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="space-y-1">
             <flux:heading size="xl">Ekspor Log Evaluasi Skripsi (CSV)</flux:heading>
-            <flux:subheading>Unduh dataset terstruktur untuk perhitungan FAR/FRR/EER, APCER/BPCER, confusion matrix, dan latensi Bab 4.</flux:subheading>
+            <flux:subheading>Unduh seluruh log percobaan (append-only, termasuk SPOOF_DETECTED &amp; retry) untuk perhitungan FAR/FRR/EER, APCER/BPCER, confusion matrix, dan latensi Bab 4.</flux:subheading>
         </div>
 
         <flux:button variant="primary" icon="arrow-down-tray" wire:click="downloadCsv" wire:loading.attr="disabled">
@@ -11,9 +11,9 @@
         </flux:button>
     </div>
 
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-6">
         <div class="rounded-xl border border-zinc-200 bg-white px-4 py-3.5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-            <div class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Total Sampel</div>
+            <div class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Total Percobaan</div>
             <div class="mt-1 text-xl font-bold tabular-nums text-zinc-900 dark:text-white">{{ $summary['total'] }}</div>
             <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{{ $summary['outlier_suspect'] }} outlier suspect</div>
         </div>
@@ -26,6 +26,11 @@
             <div class="text-xs font-medium text-zinc-500 dark:text-zinc-400">SOFT_REJECT / REJECT</div>
             <div class="mt-1 text-xl font-bold tabular-nums text-amber-700 dark:text-amber-400">{{ $summary['soft_reject'] }} / <span class="text-red-700 dark:text-red-400">{{ $summary['reject'] }}</span></div>
             <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">Borderline / Mismatch</div>
+        </div>
+        <div class="rounded-xl border border-zinc-200 bg-white px-4 py-3.5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+            <div class="text-xs font-medium text-zinc-500 dark:text-zinc-400">HARD REJECT (422)</div>
+            <div class="mt-1 text-xl font-bold tabular-nums text-rose-700 dark:text-rose-400">{{ $summary['hard_reject'] }}</div>
+            <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{{ $summary['spoof_detected'] }} spoof terdeteksi</div>
         </div>
         <div class="rounded-xl border border-zinc-200 bg-white px-4 py-3.5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
             <div class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Rata-rata Cosine / FAS</div>
@@ -68,6 +73,7 @@
                         <option value="ACCEPT">ACCEPT</option>
                         <option value="SOFT_REJECT">SOFT_REJECT</option>
                         <option value="REJECT">REJECT</option>
+                        <option value="HARD_REJECT">HARD_REJECT (422)</option>
                         <option value="OVERRIDE_APPROVED">OVERRIDE_APPROVED</option>
                     </flux:select>
                 </div>
@@ -80,9 +86,16 @@
                         @endforeach
                     </flux:select>
                 </div>
+                <div class="w-full sm:w-40">
+                    <flux:select label="Sumber" wire:model.live="modeFilter">
+                        <option value="">Semua Sumber</option>
+                        <option value="official">Absensi Resmi</option>
+                        <option value="probe">Probe Uji</option>
+                    </flux:select>
+                </div>
             </div>
 
-            @if ($dateFrom !== '' || $dateTo !== '' || $userId !== '' || $decisionFilter !== '' || $testLabelFilter !== '')
+            @if ($dateFrom !== '' || $dateTo !== '' || $userId !== '' || $decisionFilter !== '' || $testLabelFilter !== '' || $modeFilter !== '')
                 <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="resetFilters">
                     Reset Filter
                 </flux:button>
@@ -93,10 +106,10 @@
             <table class="min-w-full divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
                 <thead class="bg-zinc-50 text-left text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:bg-zinc-950/60 dark:text-zinc-400">
                     <tr>
-                        <th class="px-5 py-3">Event &amp; Tanggal</th>
+                        <th class="px-5 py-3">Log &amp; Tanggal</th>
                         <th class="px-5 py-3">Karyawan &amp; Tipe</th>
                         <th class="px-5 py-3">Skor (Cos / FAS / Det)</th>
-                        <th class="px-5 py-3">Decision</th>
+                        <th class="px-5 py-3">Decision &amp; Reason</th>
                         <th class="px-5 py-3">Test Label</th>
                         <th class="px-5 py-3">Timing Total</th>
                         <th class="px-5 py-3 text-right">Bukti</th>
@@ -105,18 +118,23 @@
                 <tbody class="divide-y divide-zinc-100 bg-white dark:divide-zinc-800 dark:bg-zinc-900">
                     @forelse ($events as $event)
                         @php
-                            $decValue = $event->decision?->value ?? '-';
+                            $decValue = $event->decision ?? '-';
                             $decColor = match ($decValue) {
                                 'ACCEPT', 'OVERRIDE_APPROVED' => 'green',
                                 'SOFT_REJECT' => 'amber',
-                                'REJECT' => 'red',
+                                'REJECT', 'HARD_REJECT' => 'red',
                                 default => 'zinc',
                             };
                             $totalMs = $event->timing_ms_json['total'] ?? null;
                         @endphp
                         <tr wire:key="eval-row-{{ $event->id }}" class="transition hover:bg-zinc-50/80 dark:hover:bg-zinc-800/50">
                             <td class="whitespace-nowrap px-5 py-3.5">
-                                <div class="font-mono text-xs font-semibold text-zinc-900 dark:text-zinc-100">#{{ $event->id }}</div>
+                                <div class="flex items-center gap-1.5 font-mono text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                                    <span>#{{ $event->id }}</span>
+                                    @if ($event->is_evaluation_probe)
+                                        <flux:badge size="sm" variant="pill" color="purple">PROBE</flux:badge>
+                                    @endif
+                                </div>
                                 <div class="font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">{{ $event->date?->toDateString() ?? '-' }}</div>
                             </td>
                             <td class="px-5 py-3.5">
@@ -136,6 +154,9 @@
                             </td>
                             <td class="whitespace-nowrap px-5 py-3.5">
                                 <flux:badge size="sm" variant="pill" color="{{ $decColor }}">{{ $decValue }}</flux:badge>
+                                @if ($event->reason_code)
+                                    <div class="mt-0.5 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">{{ $event->reason_code }}</div>
+                                @endif
                                 @if ($event->is_outlier_suspect)
                                     <div class="mt-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">Outlier suspect</div>
                                 @endif
@@ -151,9 +172,13 @@
                                 {{ is_numeric($totalMs) ? number_format((float) $totalMs, 2).' ms' : '-' }}
                             </td>
                             <td class="whitespace-nowrap px-5 py-3.5 text-right">
-                                <flux:button size="xs" icon="eye" wire:click="$dispatch('open-attendance-evidence', { eventId: {{ $event->id }} })">
-                                    Inspeksi
-                                </flux:button>
+                                @if ($event->attendance_event_id !== null)
+                                    <flux:button size="xs" icon="eye" wire:click="$dispatch('open-attendance-evidence', { eventId: {{ $event->attendance_event_id }} })">
+                                        Inspeksi
+                                    </flux:button>
+                                @else
+                                    <span class="text-xs text-zinc-400 dark:text-zinc-500">-</span>
+                                @endif
                             </td>
                         </tr>
                     @empty

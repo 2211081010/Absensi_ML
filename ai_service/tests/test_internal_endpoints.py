@@ -242,7 +242,13 @@ def test_verify_error_cases_version_mismatch_spoof_and_invalid_centroid(
     assert res_bad_centroid.status_code == 422
     assert res_bad_centroid.json()["error_code"] == ErrorCode.EMBEDDING_NORM_INVALID.value
 
-    _stub_engines(client, sample_geometry, make_unit_vector(), fas_score=0.10)
+    _stub_engines(
+        client,
+        sample_geometry,
+        make_vector_with_cosine(0.68),
+        det_score=0.89,
+        fas_score=0.10,
+    )
     res_spoof = client.post(
         "/internal/ai/verify",
         headers=AUTH_HEADER,
@@ -257,7 +263,39 @@ def test_verify_error_cases_version_mismatch_spoof_and_invalid_centroid(
                 "centroid_base64": ref_b64,
                 "norm": 1.0,
             },
+            "return_debug_crops": False,
         },
     )
     assert res_spoof.status_code == 422
-    assert res_spoof.json()["error_code"] == ErrorCode.SPOOF_DETECTED.value
+    spoof_body = res_spoof.json()
+    assert spoof_body["error_code"] == ErrorCode.SPOOF_DETECTED.value
+    spoof_details = spoof_body["details"]
+    assert spoof_details["fas_score"] == 0.1
+    assert spoof_details["det_score"] == 0.89
+    assert abs(spoof_details["cosine_similarity"] - 0.68) < 1e-3
+    assert spoof_details["model_version"] == "buffalo_l"
+    assert spoof_details["fas_model_version"] == "minifasnet_v2_onnx"
+    assert "total" in spoof_details["timing_ms"]
+    assert "debug_crops" not in spoof_details
+
+    res_spoof_dbg = client.post(
+        "/internal/ai/verify",
+        headers=AUTH_HEADER,
+        json={
+            "request_id": "req-spoof-dbg",
+            "user_id": 10,
+            "liveness": {"active_verified": True},
+            "probe": {"image_base64": sample_image_b64},
+            "reference_template": {
+                "template_id": 1,
+                "model_version": "buffalo_l",
+                "centroid_base64": ref_b64,
+                "norm": 1.0,
+            },
+            "return_debug_crops": True,
+        },
+    )
+    assert res_spoof_dbg.status_code == 422
+    dbg_details = res_spoof_dbg.json()["details"]
+    assert dbg_details["debug_crops"]["fas_crop_base64"]
+    assert dbg_details["debug_crops"]["aligned_face_base64"]

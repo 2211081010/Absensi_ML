@@ -12,6 +12,7 @@ class LivenessEvaluator {
     int targetPoseCount = 3,
     this.timeout = const Duration(seconds: 15),
     this.invertYaw = false,
+    this.passiveCaptureOnly = false,
     DateTime? startedAt,
   })  : challenges = List.unmodifiable(challenges),
         targetPoseCount = targetPoseCount.clamp(3, 5),
@@ -28,6 +29,7 @@ class LivenessEvaluator {
   final int targetPoseCount;
   final Duration timeout;
   final bool invertYaw;
+  final bool passiveCaptureOnly;
 
   late final List<EnrollmentPose> _poses;
   DateTime _startedAt;
@@ -186,6 +188,38 @@ class LivenessEvaluator {
   ) {
     final yaw = _normalizedYaw(obs.yawDeg ?? 0.0);
     final pitch = obs.pitchDeg ?? 0.0;
+
+    if (passiveCaptureOnly) {
+      if (_isFrontal(yaw, pitch)) {
+        _stablePoseHits++;
+        if (_stablePoseHits >= 3 && !_captureDispatchedForStep) {
+          _captureDispatchedForStep = true;
+          return LivenessEvaluationResult(
+            step: LivenessStepState.readyToCapture,
+            instruction: 'Menangkap sampel uji Passive MiniFASNet...',
+            remainingSeconds: remainingSeconds,
+            progress: 1.0,
+            shouldCaptureNow: true,
+            faceValid: true,
+          );
+        }
+        return LivenessEvaluationResult(
+          step: LivenessStepState.aligningFrontal,
+          instruction: 'Tahan posisi wajah/sampel uji tetap stabil...',
+          remainingSeconds: remainingSeconds,
+          progress: (_stablePoseHits / 3).clamp(0.0, 1.0),
+          faceValid: true,
+        );
+      }
+      _stablePoseHits = 0;
+      return LivenessEvaluationResult(
+        step: LivenessStepState.aligningFrontal,
+        instruction: 'Arahkan wajah/sampel uji lurus di dalam bingkai.',
+        remainingSeconds: remainingSeconds,
+        progress: 0.2,
+        faceValid: true,
+      );
+    }
 
     if (!_frontalAligned) {
       if (_isFrontal(yaw, pitch)) {

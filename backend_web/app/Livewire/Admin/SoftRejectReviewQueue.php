@@ -7,6 +7,7 @@ use App\Enums\FaceStatus;
 use App\Enums\VerificationDecision;
 use App\Models\AttendanceEvent;
 use App\Models\AttendanceSetting;
+use App\Models\EvaluationLog;
 use App\Services\AttendancePolicy;
 use App\Services\AuditLogger;
 use Livewire\Attributes\Layout;
@@ -81,6 +82,12 @@ class SoftRejectReviewQueue extends Component
             'override_reason' => $validated['overrideReason'],
             'override_at' => now(),
         ]);
+
+        EvaluationLog::query()
+            ->where('attendance_event_id', $event->id)
+            ->update([
+                'decision' => VerificationDecision::OVERRIDE_APPROVED->value,
+            ]);
 
         $auditLogger->log(
             action: AuditAction::OVERRIDE_APPROVED,

@@ -10,6 +10,7 @@ use App\Livewire\Admin\EvaluationExport;
 use App\Livewire\Admin\Reports;
 use App\Models\AttendanceEvent;
 use App\Models\AttendanceSetting;
+use App\Models\EvaluationLog;
 use App\Models\Holiday;
 use App\Models\User;
 use App\Services\AttendanceReportService;
@@ -222,12 +223,12 @@ class ReportsAndEvaluationExportTest extends TestCase
         ?array $timing = null,
         ?string $reasonCode = null,
     ): AttendanceEvent {
-        return AttendanceEvent::query()->create([
+        $event = AttendanceEvent::query()->create([
             'user_id' => $user->id,
             'model_version' => 'buffalo_l',
             'fas_model_version' => 'minifasnet_v2_onnx',
-            'request_id' => 'req-'.uniqid('', true),
-            'nonce' => 'nonce-'.uniqid('', true),
+            'request_id' => $reqId = 'req-'.uniqid('', true),
+            'nonce' => $nonce = 'nonce-'.uniqid('', true),
             'device_id' => 'dev-test-01',
             'date' => $date,
             'type' => $type,
@@ -243,5 +244,32 @@ class ReportsAndEvaluationExportTest extends TestCase
             'timing_ms_json' => $timing,
             'test_label' => $testLabel,
         ]);
+
+        EvaluationLog::query()->create([
+            'attendance_event_id' => $event->id,
+            'user_id' => $user->id,
+            'model_version' => 'buffalo_l',
+            'fas_model_version' => 'minifasnet_v2_onnx',
+            'request_id' => $reqId,
+            'nonce' => $nonce,
+            'device_id' => 'dev-test-01',
+            'date' => $date,
+            'type' => $type,
+            'captured_at' => "{$date} {$time}",
+            'is_evaluation_probe' => false,
+            'active_liveness_passed' => true,
+            'http_status' => 200,
+            'cosine_similarity' => $event->cosine_similarity,
+            'fas_score' => $event->fas_score,
+            'det_score' => $event->det_score,
+            'decision' => $decision->value,
+            'reason_code' => $reasonCode,
+            'is_outlier_suspect' => false,
+            'suggest_re_enrollment' => false,
+            'timing_ms_json' => $timing,
+            'test_label' => $testLabel,
+        ]);
+
+        return $event;
     }
 }

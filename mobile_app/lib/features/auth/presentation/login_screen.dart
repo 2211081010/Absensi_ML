@@ -37,17 +37,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _versionTapCount++;
     if (_versionTapCount >= 5) {
       _versionTapCount = 0;
-      final current = ref.read(appConfigProvider).isTestModeUnlocked;
-      ref.read(appConfigProvider.notifier).setTestModeUnlocked(!current);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            !current
-                ? 'Mode Uji Skripsi (test_label) diaktifkan.'
-                : 'Mode Uji Skripsi dikunci.',
+      final nextUnlocked = !ref.read(appConfigProvider).isTestModeUnlocked;
+      ref.read(appConfigProvider.notifier).setTestModeUnlocked(nextUnlocked);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 2),
+            content: Text(
+              nextUnlocked
+                  ? 'Mode Pengujian & Pengaturan Server diaktifkan.'
+                  : 'Mode Pengujian disembunyikan (tampilan normal).',
+            ),
           ),
-        ),
-      );
+        );
     }
   }
 
@@ -108,11 +112,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             onPressed: () =>
                                 ref.read(themeModeProvider.notifier).toggle(),
                           ),
-                          IconButton(
-                            tooltip: 'Pengaturan Server',
-                            icon: const Icon(Icons.settings_ethernet),
-                            onPressed: () => ServerSettingsSheet.show(context),
-                          ),
+                          if (config.isTestModeUnlocked)
+                            IconButton(
+                              key: const Key('login_server_settings_icon'),
+                              tooltip: 'Pengaturan Server',
+                              icon: const Icon(Icons.settings_ethernet),
+                              onPressed: () => ServerSettingsSheet.show(context),
+                            ),
                         ],
                       ),
                       const SizedBox(height: AppSpacing.xxl),
@@ -261,61 +267,65 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ],
                       const Spacer(),
                       const SizedBox(height: AppSpacing.xl),
-                      Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          borderRadius: AppRadius.control,
-                          onTap: () => ServerSettingsSheet.show(context),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: semantic.surface,
-                              borderRadius: AppRadius.control,
-                              border: Border.all(color: semantic.border),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.dns_outlined,
-                                  size: 16,
-                                  color: semantic.textMuted,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    config.baseUrl,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                      if (config.isTestModeUnlocked) ...[
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            key: const Key('login_server_url_box'),
+                            borderRadius: AppRadius.control,
+                            onTap: () => ServerSettingsSheet.show(context),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: semantic.surface,
+                                borderRadius: AppRadius.control,
+                                border: Border.all(color: semantic.border),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.dns_outlined,
+                                    size: 16,
+                                    color: semantic.textMuted,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      config.baseUrl,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: semantic.textSecondary,
+                                            fontFamily: 'monospace',
+                                          ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Ubah',
                                     style: Theme.of(context)
                                         .textTheme
-                                        .bodySmall
+                                        .labelMedium
                                         ?.copyWith(
-                                          color: semantic.textSecondary,
-                                          fontFamily: 'monospace',
+                                          color: semantic.textPrimary,
                                         ),
                                   ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'Ubah',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelMedium
-                                      ?.copyWith(
-                                        color: semantic.textPrimary,
-                                      ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
                       Center(
                         child: GestureDetector(
+                          key: const Key('login_version_tap_target'),
                           onTap: _handleVersionTap,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 6),

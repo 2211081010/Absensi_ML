@@ -1,3 +1,8 @@
 # Panduan agent & dokumentasi kerja lokal (tidak di-push ke GitHub)
 AGENTS.md
 doc/
+
+# Data sensitif & hasil mentah evaluasi lapangan (jangan commit foto/CSV wajah asli)
+evaluation/data/*.csv
+evaluation/output/
+evaluation/**/__pycache__/

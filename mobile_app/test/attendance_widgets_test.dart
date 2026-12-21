@@ -37,11 +37,12 @@ class _FakeAttendanceRepository extends AttendanceRepository {
     required AttendanceType type,
     required String nonce,
     required bool livenessVerified,
-    required Uint8List photoBytes,
+    Uint8List? photoBytes,
     required DateTime capturedAt,
     double? yawDeg,
     double? pitchDeg,
     String? testLabel,
+    bool evaluationOnly = false,
   }) async {
     if (submitError != null) throw submitError!;
     return submitResult!;

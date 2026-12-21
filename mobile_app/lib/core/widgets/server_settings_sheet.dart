@@ -304,6 +304,43 @@ class _ServerSettingsSheetState extends ConsumerState<ServerSettingsSheet> {
                           .read(appConfigProvider.notifier)
                           .setSelectedTestLabel(val),
                     ),
+                    if (config.selectedTestLabel != null &&
+                        config.selectedTestLabel!.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: const Text(
+                          'Simpan sebagai sampel evaluasi saja',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: const Text(
+                          'Tidak mengubah absen harian & bisa diulang berkali-kali (butuh EVALUATION_MODE_ENABLED=true di server).',
+                          style: TextStyle(fontSize: 11.5),
+                        ),
+                        value: config.evaluationProbeOnly,
+                        onChanged: (val) => ref
+                            .read(appConfigProvider.notifier)
+                            .setEvaluationProbeOnly(val),
+                      ),
+                      if (config.evaluationProbeOnly)
+                        SwitchListTile.adaptive(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: const Text(
+                            'Bypass Active Liveness (uji Passive MiniFASNet)',
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: const Text(
+                            'Khusus foto cetak / layar statis agar frame terkirim ke MiniFASNet untuk ukur APCER/BPCER.',
+                            style: TextStyle(fontSize: 11.5),
+                          ),
+                          value: config.bypassActiveLivenessForFasTest,
+                          onChanged: (val) => ref
+                              .read(appConfigProvider.notifier)
+                              .setBypassActiveLivenessForFasTest(val),
+                        ),
+                    ],
                   ],
                 ),
               ),

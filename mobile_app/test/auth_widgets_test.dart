@@ -3,6 +3,7 @@ import 'package:absensi_wajah/core/security/secure_storage_service.dart';
 import 'package:absensi_wajah/core/theme/app_theme.dart';
 import 'package:absensi_wajah/features/auth/data/auth_repository.dart';
 import 'package:absensi_wajah/features/auth/models/auth_models.dart';
+import 'package:absensi_wajah/features/auth/presentation/account_screen.dart';
 import 'package:absensi_wajah/features/auth/presentation/auth_providers.dart';
 import 'package:absensi_wajah/features/auth/presentation/home_screen.dart';
 import 'package:absensi_wajah/features/auth/presentation/login_screen.dart';
@@ -11,20 +12,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers/in_memory_storage.dart';
+
 class _FakeSecureStorage extends SecureStorageService {
-  String? _token;
-
-  @override
-  Future<String?> getAuthToken() async => _token;
-
-  @override
-  Future<void> saveAuthToken(String token) async => _token = token;
-
-  @override
-  Future<void> deleteAuthToken() async => _token = null;
-
-  @override
-  Future<String> getOrCreateDeviceId() async => 'test-device-001';
+  _FakeSecureStorage() : super(storage: InMemoryKeyValueStorage());
 }
 
 class _FakeAuthRepository extends AuthRepository {
@@ -142,6 +133,99 @@ void main() {
 
       expect(find.text('Login Gagal'), findsOneWidget);
       expect(find.text('Email/NIK atau password tidak valid.'), findsOneWidget);
+    });
+
+    testWidgets(
+        'hides server settings by default and toggles them with 5 taps on version',
+        (tester) async {
+      final storage = _FakeSecureStorage();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            secureStorageProvider.overrideWithValue(storage),
+            authRepositoryProvider.overrideWithValue(_FakeAuthRepository()),
+          ],
+          child: MaterialApp(theme: AppTheme.light(), home: const LoginScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Default: bersih tanpa ikon/box Pengaturan Server & tanpa banner Mode Uji
+      expect(find.byKey(const Key('login_server_settings_icon')), findsNothing);
+      expect(find.byKey(const Key('login_server_url_box')), findsNothing);
+      expect(find.text('Mode Uji Skripsi Aktif'), findsNothing);
+
+      // Tap 5x pada teks versi -> muncul
+      final versionTarget = find.byKey(const Key('login_version_tap_target'));
+      await tester.ensureVisible(versionTarget);
+      for (var i = 0; i < 5; i++) {
+        await tester.tap(versionTarget);
+      }
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('login_server_settings_icon')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('login_server_url_box')), findsOneWidget);
+      expect(find.text('Mode Uji Skripsi Aktif'), findsOneWidget);
+
+      // Tunggu SnackBar menghilang lalu Tap 5x lagi -> tersembunyi kembali
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(versionTarget);
+      for (var i = 0; i < 5; i++) {
+        await tester.tap(versionTarget);
+      }
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('login_server_settings_icon')), findsNothing);
+      expect(find.byKey(const Key('login_server_url_box')), findsNothing);
+    });
+  });
+
+  group('AccountScreen', () {
+    testWidgets(
+        'hides server settings by default and toggles with 5 taps on version tile',
+        (tester) async {
+      final storage = _FakeSecureStorage();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            secureStorageProvider.overrideWithValue(storage),
+            meStatusProvider.overrideWith(
+              (ref) async => _buildStatus(
+                faceStatus: 'approved',
+                attendanceEnabled: true,
+                canCheckIn: true,
+                canCheckOut: false,
+              ),
+            ),
+          ],
+          child:
+              MaterialApp(theme: AppTheme.light(), home: const AccountScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('account_server_settings_tile')),
+        findsNothing,
+      );
+      expect(find.text('Mode Uji'), findsNothing);
+
+      final tile = find.byKey(const Key('account_version_tap_target'));
+      await tester.ensureVisible(tile);
+      for (var i = 0; i < 5; i++) {
+        await tester.tap(tile);
+      }
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('account_server_settings_tile')),
+        findsOneWidget,
+      );
+      expect(find.text('Mode Uji'), findsOneWidget);
     });
   });
 

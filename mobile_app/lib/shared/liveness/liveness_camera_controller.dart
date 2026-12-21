@@ -5,6 +5,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/utils/image_pre_cropper.dart';
 import 'liveness_evaluator.dart';
 import 'liveness_models.dart';
@@ -47,6 +48,7 @@ class LivenessCameraController extends ChangeNotifier {
       LivenessChallengeType.blink,
     ],
     int targetPoseCount = 3,
+    this.passiveCaptureOnly = false,
     this.onCompleted,
     MlKitFaceDetectorAdapter? faceDetector,
   })  : _faceDetector = faceDetector ?? MlKitFaceDetectorAdapter(),
@@ -54,6 +56,7 @@ class LivenessCameraController extends ChangeNotifier {
           mode: mode,
           challenges: challenges,
           targetPoseCount: targetPoseCount,
+          passiveCaptureOnly: passiveCaptureOnly,
         ),
         _state = LivenessControllerState(
           evaluation: LivenessEvaluationResult(
@@ -68,6 +71,7 @@ class LivenessCameraController extends ChangeNotifier {
         );
 
   final LivenessMode mode;
+  final bool passiveCaptureOnly;
   final ValueChanged<LivenessSessionResult>? onCompleted;
   final MlKitFaceDetectorAdapter _faceDetector;
   final LivenessEvaluator _evaluator;
@@ -78,6 +82,7 @@ class LivenessCameraController extends ChangeNotifier {
   CameraController? _cameraController;
   CameraDescription? _cameraDescription;
   Timer? _countdownTimer;
+  Timer? _operationTimeoutTimer;
 
   DateTime _lastProcessedAt = DateTime.fromMillisecondsSinceEpoch(0);
   bool _isProcessingFrame = false;
@@ -88,9 +93,40 @@ class LivenessCameraController extends ChangeNotifier {
   LivenessControllerState get state => _state;
   CameraController? get cameraController => _cameraController;
 
+  Future<T> _runWithCancellableTimeout<T>(
+    Future<T> Function() action,
+    Duration timeout,
+  ) {
+    final completer = Completer<T>();
+    _operationTimeoutTimer?.cancel();
+    _operationTimeoutTimer = Timer(timeout, () {
+      if (!completer.isCompleted && !_isDisposed) {
+        completer.completeError(TimeoutException('Operation timed out', timeout));
+      }
+    });
+
+    action().then((value) {
+      _operationTimeoutTimer?.cancel();
+      if (!completer.isCompleted) {
+        completer.complete(value);
+      }
+    }, onError: (Object error, StackTrace stackTrace) {
+      _operationTimeoutTimer?.cancel();
+      if (!completer.isCompleted) {
+        completer.completeError(error, stackTrace);
+      }
+    });
+
+    return completer.future;
+  }
+
   Future<void> initialize() async {
     try {
-      final cameras = await availableCameras();
+      final cameras = await _runWithCancellableTimeout(
+        availableCameras,
+        AppConfig.cameraInitTimeout,
+      );
+      if (_isDisposed) return;
       if (cameras.isEmpty) {
         _setFatalError('Kamera tidak ditemukan pada perangkat.');
         return;
@@ -112,7 +148,10 @@ class LivenessCameraController extends ChangeNotifier {
         imageFormatGroup: imageFormat,
       );
 
-      await controller.initialize();
+      await _runWithCancellableTimeout(
+        controller.initialize,
+        AppConfig.cameraInitTimeout,
+      );
       if (_isDisposed) {
         await controller.dispose();
         return;
@@ -120,6 +159,10 @@ class LivenessCameraController extends ChangeNotifier {
 
       _cameraController = controller;
       await startSession();
+    } on TimeoutException {
+      _setFatalError(
+        'Waktu inisialisasi kamera habis. Silakan tekan Ulangi untuk mencoba lagi.',
+      );
     } on CameraException catch (e) {
       _setFatalError(
         e.description ?? 'Izin kamera ditolak atau gagal membuka kamera.',
@@ -259,12 +302,22 @@ class LivenessCameraController extends ChangeNotifier {
     XFile? taken;
     try {
       await _stopStreamSafely();
-      taken = await controller.takePicture();
-      final rawBytes = await taken.readAsBytes();
+      final capturedFile = await _runWithCancellableTimeout(
+        controller.takePicture,
+        AppConfig.cameraCaptureTimeout,
+      );
+      taken = capturedFile;
+      final rawBytes = await _runWithCancellableTimeout(
+        capturedFile.readAsBytes,
+        AppConfig.cameraCaptureTimeout,
+      );
 
-      final fileObs = await _faceDetector.detectFromFilePath(
-        taken.path,
-        fallbackImageSize: streamObservation.imageSize,
+      final fileObs = await _runWithCancellableTimeout(
+        () => _faceDetector.detectFromFilePath(
+          capturedFile.path,
+          fallbackImageSize: streamObservation.imageSize,
+        ),
+        AppConfig.cameraCaptureTimeout,
       );
 
       final box = fileObs.boundingBox ?? streamObservation.boundingBox;
@@ -326,7 +379,7 @@ class LivenessCameraController extends ChangeNotifier {
         onCompleted?.call(
           LivenessSessionResult(
             frames: updatedFrames,
-            livenessVerified: true,
+            livenessVerified: !passiveCaptureOnly,
           ),
         );
       } else {
@@ -346,6 +399,10 @@ class LivenessCameraController extends ChangeNotifier {
         notifyListeners();
         await controller.startImageStream(_onCameraImage);
       }
+    } on TimeoutException {
+      _setFatalError(
+        'Waktu pengambilan foto wajah habis. Silakan tekan Ulangi untuk mencoba lagi.',
+      );
     } catch (_) {
       _setFatalError('Gagal mengambil foto wajah. Silakan coba kembali.');
     } finally {
@@ -389,6 +446,7 @@ class LivenessCameraController extends ChangeNotifier {
   void dispose() {
     _isDisposed = true;
     _countdownTimer?.cancel();
+    _operationTimeoutTimer?.cancel();
     final controller = _cameraController;
     _cameraController = null;
     if (controller != null) {

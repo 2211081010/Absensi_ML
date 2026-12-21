@@ -11,10 +11,39 @@ import '../../../core/widgets/server_settings_sheet.dart';
 import '../../../core/widgets/status_badge.dart';
 import 'auth_providers.dart';
 
-class AccountScreen extends ConsumerWidget {
+class AccountScreen extends ConsumerStatefulWidget {
   const AccountScreen({super.key});
 
-  Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
+  @override
+  ConsumerState<AccountScreen> createState() => _AccountScreenState();
+}
+
+class _AccountScreenState extends ConsumerState<AccountScreen> {
+  int _versionTapCount = 0;
+
+  void _handleVersionTap() {
+    _versionTapCount++;
+    if (_versionTapCount >= 5) {
+      _versionTapCount = 0;
+      final nextUnlocked = !ref.read(appConfigProvider).isTestModeUnlocked;
+      ref.read(appConfigProvider.notifier).setTestModeUnlocked(nextUnlocked);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 2),
+            content: Text(
+              nextUnlocked
+                  ? 'Mode Pengujian & Pengaturan Server diaktifkan.'
+                  : 'Mode Pengujian disembunyikan (tampilan normal).',
+            ),
+          ),
+        );
+    }
+  }
+
+  Future<void> _confirmLogout(BuildContext context) async {
     final semantic = context.semantic;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -54,7 +83,7 @@ class AccountScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final statusAsync = ref.watch(meStatusProvider);
     final themeMode = ref.watch(themeModeProvider);
     final config = ref.watch(appConfigProvider);
@@ -193,7 +222,7 @@ class AccountScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.xl),
             Text(
-              'Sistem & Koneksi',
+              'Informasi Aplikasi',
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: semantic.textMuted,
                   ),
@@ -203,20 +232,24 @@ class AccountScreen extends ConsumerWidget {
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
-                  ListTile(
-                    leading: const Icon(Icons.dns_outlined),
-                    title: const Text('Pengaturan Server API'),
-                    subtitle: Text(
-                      config.baseUrl,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontFamily: 'monospace'),
+                  if (config.isTestModeUnlocked) ...[
+                    ListTile(
+                      key: const Key('account_server_settings_tile'),
+                      leading: const Icon(Icons.dns_outlined),
+                      title: const Text('Pengaturan Server API & Pengujian'),
+                      subtitle: Text(
+                        config.baseUrl,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontFamily: 'monospace'),
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => ServerSettingsSheet.show(context),
                     ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => ServerSettingsSheet.show(context),
-                  ),
-                  const Divider(),
+                    const Divider(),
+                  ],
                   ListTile(
+                    key: const Key('account_version_tap_target'),
                     leading: const Icon(Icons.info_outline),
                     title: const Text('Versi Aplikasi'),
                     subtitle: Text(
@@ -228,6 +261,7 @@ class AccountScreen extends ConsumerWidget {
                             tone: BadgeTone.warning,
                           )
                         : null,
+                    onTap: _handleVersionTap,
                   ),
                 ],
               ),
@@ -238,7 +272,7 @@ class AccountScreen extends ConsumerWidget {
                 foregroundColor: semantic.error.fg,
                 side: BorderSide(color: semantic.error.border),
               ),
-              onPressed: () => _confirmLogout(context, ref),
+              onPressed: () => _confirmLogout(context),
               icon: const Icon(Icons.logout, size: 18),
               label: const Text('Keluar dari Akun'),
             ),

@@ -88,12 +88,31 @@ def verify_face(
     decode_ms = (time.perf_counter() - t0) * 1000.0
 
     t1 = time.perf_counter()
-    detection = face_engine.detect_and_embed(
-        image=probe_image,
-        min_det_score=payload.policy.min_det_score,
-        request_id=payload.request_id,
-        return_aligned_face=payload.return_debug_crops,
-    )
+    try:
+        detection = face_engine.detect_and_embed(
+            image=probe_image,
+            min_det_score=payload.policy.min_det_score,
+            request_id=payload.request_id,
+            return_aligned_face=payload.return_debug_crops,
+        )
+    except AiServiceError as exc:
+        detect_align_ms = (time.perf_counter() - t1) * 1000.0
+        total_ms = (time.perf_counter() - t_total_start) * 1000.0
+        enriched = dict(exc.details or {})
+        enriched.setdefault("model_version", settings.model_version)
+        enriched.setdefault("fas_model_version", settings.fas_model_version)
+        enriched.setdefault(
+            "timing_ms",
+            {
+                "decode": round(decode_ms, 2),
+                "detect_align": round(detect_align_ms, 2),
+                "fas": 0.0,
+                "embed": 0.0,
+                "total": round(total_ms, 2),
+            },
+        )
+        exc.details = enriched
+        raise
     detect_align_ms = (time.perf_counter() - t1) * 1000.0
 
     t2 = time.perf_counter()
@@ -104,22 +123,54 @@ def verify_face(
     )
     fas_ms = (time.perf_counter() - t2) * 1000.0
 
+    t3 = time.perf_counter()
+    probe_emb = face_engine.l2_normalize(detection.embedding, request_id=payload.request_id)
+    cos_sim = float(np.clip(np.dot(probe_emb, ref_centroid), -1.0, 1.0))
+    embed_ms = (time.perf_counter() - t3) * 1000.0
+
+    debug_crops: DebugCrops | None = None
+    if payload.return_debug_crops:
+        debug_crops = DebugCrops(
+            fas_crop_base64=(
+                encode_bgr_to_base64(fas_result.crop_image)
+                if fas_result.crop_image is not None
+                else None
+            ),
+            aligned_face_base64=(
+                encode_bgr_to_base64(detection.aligned_face)
+                if detection.aligned_face is not None
+                else None
+            ),
+        )
+
+    total_ms = (time.perf_counter() - t_total_start) * 1000.0
+    timing = TimingMs(
+        decode=round(decode_ms, 2),
+        detect_align=round(detect_align_ms, 2),
+        fas=round(fas_ms, 2),
+        embed=round(embed_ms, 2),
+        total=round(total_ms, 2),
+    )
+
     if fas_result.fas_score < payload.policy.threshold_fas:
+        spoof_details: dict[str, object] = {
+            "fas_score": round(fas_result.fas_score, 4),
+            "threshold_fas": payload.policy.threshold_fas,
+            "det_score": round(detection.det_score, 4),
+            "cosine_similarity": round(cos_sim, 4),
+            "model_version": settings.model_version,
+            "fas_model_version": settings.fas_model_version,
+            "timing_ms": timing.model_dump(),
+        }
+        if debug_crops is not None:
+            spoof_details["debug_crops"] = debug_crops.model_dump()
         raise AiServiceError(
             error_code=ErrorCode.SPOOF_DETECTED,
             status_code=422,
             message="Wajah terindikasi spoof oleh modul anti-spoofing.",
             request_id=payload.request_id,
-            details={
-                "fas_score": round(fas_result.fas_score, 4),
-                "threshold_fas": payload.policy.threshold_fas,
-            },
+            details=spoof_details,
         )
-
-    t3 = time.perf_counter()
-    probe_emb = face_engine.l2_normalize(detection.embedding, request_id=payload.request_id)
-    cos_sim = float(np.clip(np.dot(probe_emb, ref_centroid), -1.0, 1.0))
-    embed_ms = (time.perf_counter() - t3) * 1000.0
 
     if cos_sim >= payload.policy.threshold_accept:
         decision = "ACCEPT"
@@ -139,23 +190,6 @@ def verify_face(
             reason_code="FACE_MISMATCH",
         )
 
-    debug_crops: DebugCrops | None = None
-    if payload.return_debug_crops:
-        debug_crops = DebugCrops(
-            fas_crop_base64=(
-                encode_bgr_to_base64(fas_result.crop_image)
-                if fas_result.crop_image is not None
-                else None
-            ),
-            aligned_face_base64=(
-                encode_bgr_to_base64(detection.aligned_face)
-                if detection.aligned_face is not None
-                else None
-            ),
-        )
-
-    total_ms = (time.perf_counter() - t_total_start) * 1000.0
-
     return VerifyResponse(
         decision=decision,
         scores=VerifyScores(
@@ -174,12 +208,6 @@ def verify_face(
             name="MiniFASNet",
             version=settings.fas_model_version,
         ),
-        timing_ms=TimingMs(
-            decode=round(decode_ms, 2),
-            detect_align=round(detect_align_ms, 2),
-            fas=round(fas_ms, 2),
-            embed=round(embed_ms, 2),
-            total=round(total_ms, 2),
-        ),
+        timing_ms=timing,
         debug_crops=debug_crops,
     )

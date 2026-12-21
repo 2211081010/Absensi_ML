@@ -46,20 +46,27 @@ void main() {
       expect(notifier.state.isUsingCustomBaseUrl, isFalse);
     });
 
-    test('unlocks test mode and validates test_label selection', () async {
+    test('unlocks test mode and validates test_label selection while preserving custom baseUrl on lock',
+        () async {
       final storage = SecureStorageService(storage: InMemoryKeyValueStorage());
       final notifier = AppConfigNotifier(storage);
+      await notifier.updateBaseUrl('https://tunnel-colab.example.com');
 
       await notifier.setTestModeUnlocked(true);
-      notifier.setSelectedTestLabel('spoof_screen');
+      notifier.setSelectedTestLabel('genuine_low_light');
+      notifier.setBypassActiveLivenessForFasTest(true);
 
       expect(notifier.state.isTestModeUnlocked, isTrue);
-      expect(notifier.state.selectedTestLabel, 'spoof_screen');
+      expect(notifier.state.selectedTestLabel, 'genuine_low_light');
+      expect(notifier.state.isEvaluationProbeActive, isTrue);
+      expect(notifier.state.isPassiveFasBypassActive, isTrue);
       expect(await storage.isTestModeEnabled(), isTrue);
 
       await notifier.setTestModeUnlocked(false);
       expect(notifier.state.isTestModeUnlocked, isFalse);
       expect(notifier.state.selectedTestLabel, isNull);
+      expect(notifier.state.bypassActiveLivenessForFasTest, isFalse);
+      expect(notifier.state.baseUrl, 'https://tunnel-colab.example.com');
     });
   });
 }

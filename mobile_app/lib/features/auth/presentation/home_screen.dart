@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/errors/api_error.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
@@ -11,6 +12,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/jakarta_time.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/empty_error_state.dart';
+import '../../../core/widgets/server_settings_sheet.dart';
 import '../../../core/widgets/skeleton_box.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../core/widgets/status_banner.dart';
@@ -23,6 +25,7 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final statusAsync = ref.watch(meStatusProvider);
+    final config = ref.watch(appConfigProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -77,6 +80,10 @@ class HomeScreen extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.md),
                 ],
                 _AttendanceActionSection(status: status),
+                if (config.isTestModeUnlocked) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  _EvaluationProbeCard(config: config),
+                ],
                 const SizedBox(height: AppSpacing.xl),
                 Text(
                   'Akses Cepat',
@@ -507,6 +514,82 @@ class _AttendanceActionSection extends StatelessWidget {
               : null,
         ),
       ],
+    );
+  }
+}
+
+class _EvaluationProbeCard extends StatelessWidget {
+  const _EvaluationProbeCard({required this.config});
+
+  final AppConfigState config;
+
+  @override
+  Widget build(BuildContext context) {
+    final semantic = context.semantic;
+    final label = config.selectedTestLabel;
+    final probeActive = config.isEvaluationProbeActive;
+
+    return Container(
+      key: const Key('home_evaluation_probe_card'),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: semantic.warning.bg,
+        borderRadius: AppRadius.card,
+        border: Border.all(color: semantic.warning.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.science_outlined,
+                size: 18,
+                color: semantic.warning.fg,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label != null
+                      ? 'Mode Uji Skripsi: $label'
+                      : 'Mode Uji Skripsi Aktif (Label belum dipilih)',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: semantic.warning.fg,
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: semantic.warning.fg,
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                onPressed: () => ServerSettingsSheet.show(context),
+                child: const Text('Atur'),
+              ),
+            ],
+          ),
+          if (probeActive) ...[
+            Text(
+              config.isPassiveFasBypassActive
+                  ? 'Mode Probe Evaluasi • Bypass Active Liveness (uji Passive MiniFASNet)'
+                  : 'Mode Probe Evaluasi • Hybrid Liveness penuh (tanpa mengubah absen harian)',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: semantic.textSecondary,
+                  ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            SecondaryButton(
+              key: const Key('home_take_probe_sample_button'),
+              label: 'Ambil Sampel Uji ($label)',
+              icon: Icons.camera_front_outlined,
+              onPressed: () =>
+                  context.push('${AppRoutes.attendance}?type=check_in'),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

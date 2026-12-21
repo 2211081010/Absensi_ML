@@ -30,9 +30,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Masuk ke Akun Karyawan'), findsOneWidget);
-    expect(find.text('http://10.0.2.2:8000'), findsOneWidget);
+    // Secara default tampilan bersih: kotak URL server dan ikon pengaturan server disembunyikan.
+    expect(find.text('http://10.0.2.2:8000'), findsNothing);
+    expect(find.byIcon(Icons.settings_ethernet), findsNothing);
 
-    // Tap versi aplikasi 5x untuk membuka mode uji skripsi (test_label).
+    // Tap versi aplikasi 5x untuk memunculkan Pengaturan Server & Mode Uji Skripsi.
     final versionText = find.textContaining('FurgeTech');
     await tester.ensureVisible(versionText);
     for (var i = 0; i < 5; i++) {
@@ -41,6 +43,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Mode Uji Skripsi Aktif'), findsOneWidget);
+    expect(find.text('http://10.0.2.2:8000'), findsOneWidget);
 
     // Buka sheet pengaturan server dinamis.
     await tester.tap(find.byIcon(Icons.settings_ethernet));

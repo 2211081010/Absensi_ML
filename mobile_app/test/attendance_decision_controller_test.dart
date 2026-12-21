@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:absensi_wajah/core/config/app_config.dart';
+import 'package:absensi_wajah/core/errors/api_error.dart';
 import 'package:absensi_wajah/core/security/secure_storage_service.dart';
 import 'package:absensi_wajah/core/utils/image_pre_cropper.dart';
 import 'package:absensi_wajah/features/attendance/data/attendance_repository.dart';
@@ -20,6 +23,9 @@ class _FakeRepo extends AttendanceRepository {
   int challengeCalls = 0;
   int reviewCalls = 0;
   String? lastReviewNote;
+  bool lastEvaluationOnly = false;
+  bool? lastLivenessVerified;
+  String? lastTestLabel;
 
   @override
   Future<ChallengeResponse> requestChallenge() async {
@@ -39,12 +45,16 @@ class _FakeRepo extends AttendanceRepository {
     required AttendanceType type,
     required String nonce,
     required bool livenessVerified,
-    required Uint8List photoBytes,
+    Uint8List? photoBytes,
     required DateTime capturedAt,
     double? yawDeg,
     double? pitchDeg,
     String? testLabel,
+    bool evaluationOnly = false,
   }) async {
+    lastEvaluationOnly = evaluationOnly;
+    lastLivenessVerified = livenessVerified;
+    lastTestLabel = testLabel;
     return result!;
   }
 
@@ -164,6 +174,77 @@ void main() {
       expect(firstNonce, isNotNull);
       expect(secondNonce, isNotNull);
       expect(secondNonce, isNot(equals(firstNonce)));
+    });
+
+    test('passes evaluationOnly and allows passive FAS bypass in test probe mode',
+        () async {
+      final repo = _FakeRepo(
+        result: const AttendanceEventResult(
+          eventId: 0,
+          type: AttendanceType.checkIn,
+          decision: DecisionZone.accept,
+          cosineSimilarity: 0.79,
+          fasScore: 0.91,
+        ),
+      );
+      final storage = SecureStorageService(storage: InMemoryKeyValueStorage());
+      final container = ProviderContainer(
+        overrides: [
+          secureStorageProvider.overrideWithValue(storage),
+          attendanceRepositoryProvider.overrideWithValue(repo),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final cfg = container.read(appConfigProvider.notifier);
+      await cfg.setTestModeUnlocked(true);
+      cfg.setSelectedTestLabel('spoof_photo');
+      cfg.setEvaluationProbeOnly(true);
+      cfg.setBypassActiveLivenessForFasTest(true);
+
+      final notifier = container
+          .read(attendanceControllerProvider(AttendanceType.checkIn).notifier);
+      await notifier.startSession();
+      await notifier.handleCameraCompleted(_session(verified: false));
+
+      expect(repo.lastEvaluationOnly, isTrue);
+      expect(repo.lastLivenessVerified, isFalse);
+      expect(repo.lastTestLabel, 'spoof_photo');
+    });
+
+    test(
+        'AttendanceRepository times out stuck verification cleanly with 504 SERVICE_TIMEOUT',
+        () async {
+      final dio = Dio();
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            // Simulasi server/tunnel menggantung (tidak pernah memanggil handler.resolve)
+            Completer<void>();
+          },
+        ),
+      );
+
+      final repo = AttendanceRepository(
+        dio: dio,
+        challengeTimeout: const Duration(milliseconds: 60),
+        verificationTimeout: const Duration(milliseconds: 60),
+      );
+
+      await expectLater(
+        () => repo.submitAttendance(
+          type: AttendanceType.checkIn,
+          nonce: 'nonce-timeout',
+          livenessVerified: true,
+          photoBytes: Uint8List.fromList([1, 2, 3]),
+          capturedAt: DateTime(2026, 12, 22, 8, 0),
+        ),
+        throwsA(
+          isA<ApiError>()
+              .having((e) => e.errorCode, 'errorCode', 'SERVICE_TIMEOUT')
+              .having((e) => e.statusCode, 'statusCode', 504),
+        ),
+      );
     });
   });
 }

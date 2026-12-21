@@ -117,7 +117,12 @@ class AttendanceController extends StateNotifier<AttendanceState> {
   }
 
   Future<void> handleCameraCompleted(LivenessSessionResult session) async {
-    if (!session.livenessVerified || session.frames.isEmpty) {
+    final config = _ref.read(appConfigProvider);
+    final isProbe = config.isEvaluationProbeActive;
+    final allowPassiveBypass = config.isPassiveFasBypassActive;
+
+    if ((!session.livenessVerified && !allowPassiveBypass) ||
+        session.frames.isEmpty) {
       state = state.copyWith(
         step: AttendanceStep.error,
         error: const ApiError(
@@ -147,7 +152,6 @@ class AttendanceController extends StateNotifier<AttendanceState> {
     state = state.copyWith(step: AttendanceStep.submitting, clearError: true);
 
     final primary = session.primaryFrame;
-    final config = _ref.read(appConfigProvider);
     final testLabel =
         config.isTestModeUnlocked ? config.selectedTestLabel : null;
 
@@ -162,9 +166,12 @@ class AttendanceController extends StateNotifier<AttendanceState> {
                 yawDeg: primary.yawDeg,
                 pitchDeg: primary.pitchDeg,
                 testLabel: testLabel,
+                evaluationOnly: isProbe,
               );
 
-      _ref.invalidate(meStatusProvider);
+      if (!isProbe) {
+        _ref.invalidate(meStatusProvider);
+      }
       state = AttendanceState(
         type: state.type,
         step: AttendanceStep.result,
@@ -186,6 +193,56 @@ class AttendanceController extends StateNotifier<AttendanceState> {
         error: const ApiError(
           errorCode: 'UNKNOWN_ERROR',
           message: 'Gagal mengirim absensi. Silakan coba lagi.',
+        ),
+        clearChallenge: true,
+      );
+    }
+  }
+
+  /// Mencatat kegagalan Active Liveness on-device (timeout 15 dtk) ke log evaluasi server pada Mode Probe Uji.
+  Future<void> reportLivenessTimeoutFailure() async {
+    final config = _ref.read(appConfigProvider);
+    if (!config.isEvaluationProbeActive) return;
+
+    final challenge = state.challenge;
+    if (challenge == null || challenge.nonce.isEmpty) {
+      state = state.copyWith(
+        step: AttendanceStep.error,
+        error: const ApiError(
+          errorCode: 'LIVENESS_FAILED',
+          statusCode: 422,
+          message: 'Verifikasi active liveness gagal (timeout).',
+        ),
+        clearChallenge: true,
+      );
+      return;
+    }
+
+    state = state.copyWith(step: AttendanceStep.submitting, clearError: true);
+
+    try {
+      await _ref.read(attendanceRepositoryProvider).submitAttendance(
+            type: state.type,
+            nonce: challenge.nonce,
+            livenessVerified: false,
+            photoBytes: null,
+            capturedAt: DateTime.now(),
+            testLabel: config.selectedTestLabel,
+            evaluationOnly: true,
+          );
+    } on ApiError catch (e) {
+      state = state.copyWith(
+        step: AttendanceStep.error,
+        error: e,
+        clearChallenge: true,
+      );
+    } catch (_) {
+      state = state.copyWith(
+        step: AttendanceStep.error,
+        error: const ApiError(
+          errorCode: 'LIVENESS_FAILED',
+          statusCode: 422,
+          message: 'Gagal mencatat percobaan liveness ke server.',
         ),
         clearChallenge: true,
       );

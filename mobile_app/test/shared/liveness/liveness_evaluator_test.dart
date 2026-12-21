@@ -119,6 +119,29 @@ void main() {
       expect(expired.errorCode, 'LIVENESS_FAILED');
       expect(expired.remainingSeconds, 0);
     });
+
+    test('passiveCaptureOnly triggers capture after 3 stable frontal frames', () {
+      final t0 = DateTime(2026, 12, 21, 8, 0, 0);
+      final evaluator = LivenessEvaluator(
+        mode: LivenessMode.attendance,
+        passiveCaptureOnly: true,
+        startedAt: t0,
+      );
+
+      final f1 = evaluator.evaluate(_obs(yaw: 0, pitch: 0), now: t0);
+      expect(f1.shouldCaptureNow, isFalse);
+      final f2 = evaluator.evaluate(
+        _obs(yaw: 2, pitch: -1),
+        now: t0.add(const Duration(milliseconds: 100)),
+      );
+      expect(f2.shouldCaptureNow, isFalse);
+      final f3 = evaluator.evaluate(
+        _obs(yaw: -1, pitch: 1),
+        now: t0.add(const Duration(milliseconds: 200)),
+      );
+      expect(f3.step, LivenessStepState.readyToCapture);
+      expect(f3.shouldCaptureNow, isTrue);
+    });
   });
 
   group('LivenessEvaluator (enrollment multi-pose mode)', () {

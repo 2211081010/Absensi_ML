@@ -15,12 +15,22 @@ class AppConfig {
     defaultValue: 'http://10.0.2.2:8000',
   );
 
-  static const Duration connectTimeout = Duration(seconds: 15);
-  static const Duration receiveTimeout = Duration(seconds: 30);
+  static const Duration connectTimeout = Duration(seconds: 10);
+  static const Duration sendTimeout = Duration(seconds: 20);
+  static const Duration receiveTimeout = Duration(seconds: 25);
+
+  /// Guard timeout eksplisit agar layar verifikasi tidak pernah stuck/menggantung.
+  static const Duration challengeRequestTimeout = Duration(seconds: 12);
+  static const Duration verificationRequestTimeout = Duration(seconds: 25);
+  static const Duration cameraInitTimeout = Duration(seconds: 10);
+  static const Duration cameraCaptureTimeout = Duration(seconds: 8);
 
   /// Label uji resmi untuk pengumpulan dataset evaluasi Bab 4.
   static const List<String> testLabels = [
     'genuine',
+    'genuine_low_light',
+    'genuine_glasses',
+    'genuine_aging',
     'impostor',
     'spoof_photo',
     'spoof_screen',
@@ -67,6 +77,8 @@ class AppConfigState {
     this.isUsingCustomBaseUrl = false,
     this.isTestModeUnlocked = false,
     this.selectedTestLabel,
+    this.evaluationProbeOnly = true,
+    this.bypassActiveLivenessForFasTest = false,
     this.isLoaded = false,
   });
 
@@ -74,7 +86,18 @@ class AppConfigState {
   final bool isUsingCustomBaseUrl;
   final bool isTestModeUnlocked;
   final String? selectedTestLabel;
+  final bool evaluationProbeOnly;
+  final bool bypassActiveLivenessForFasTest;
   final bool isLoaded;
+
+  bool get isEvaluationProbeActive =>
+      isTestModeUnlocked &&
+      selectedTestLabel != null &&
+      selectedTestLabel!.isNotEmpty &&
+      evaluationProbeOnly;
+
+  bool get isPassiveFasBypassActive =>
+      isEvaluationProbeActive && bypassActiveLivenessForFasTest;
 
   AppConfigState copyWith({
     String? baseUrl,
@@ -82,6 +105,8 @@ class AppConfigState {
     bool? isTestModeUnlocked,
     String? selectedTestLabel,
     bool clearSelectedTestLabel = false,
+    bool? evaluationProbeOnly,
+    bool? bypassActiveLivenessForFasTest,
     bool? isLoaded,
   }) {
     return AppConfigState(
@@ -91,6 +116,9 @@ class AppConfigState {
       selectedTestLabel: clearSelectedTestLabel
           ? null
           : (selectedTestLabel ?? this.selectedTestLabel),
+      evaluationProbeOnly: evaluationProbeOnly ?? this.evaluationProbeOnly,
+      bypassActiveLivenessForFasTest:
+          bypassActiveLivenessForFasTest ?? this.bypassActiveLivenessForFasTest,
       isLoaded: isLoaded ?? this.isLoaded,
     );
   }
@@ -155,22 +183,42 @@ class AppConfigNotifier extends StateNotifier<AppConfigState> {
     );
   }
 
+  /// Men-toggle Mode Pengujian (Tap 5x versi). Saat dikunci kembali, baseUrl tetap dipertahankan.
   Future<void> setTestModeUnlocked(bool unlocked) async {
     await _storage.setTestModeEnabled(unlocked);
     state = state.copyWith(
       isTestModeUnlocked: unlocked,
       clearSelectedTestLabel: !unlocked,
+      evaluationProbeOnly: unlocked ? state.evaluationProbeOnly : true,
+      bypassActiveLivenessForFasTest:
+          unlocked ? state.bypassActiveLivenessForFasTest : false,
     );
   }
 
   void setSelectedTestLabel(String? label) {
     if (label == null || label.isEmpty) {
-      state = state.copyWith(clearSelectedTestLabel: true);
+      state = state.copyWith(
+        clearSelectedTestLabel: true,
+        bypassActiveLivenessForFasTest: false,
+      );
       return;
     }
     if (AppConfig.testLabels.contains(label)) {
       state = state.copyWith(selectedTestLabel: label);
     }
+  }
+
+  void setEvaluationProbeOnly(bool enabled) {
+    state = state.copyWith(
+      evaluationProbeOnly: enabled,
+      bypassActiveLivenessForFasTest:
+          enabled ? state.bypassActiveLivenessForFasTest : false,
+    );
+  }
+
+  void setBypassActiveLivenessForFasTest(bool enabled) {
+    if (!state.evaluationProbeOnly) return;
+    state = state.copyWith(bypassActiveLivenessForFasTest: enabled);
   }
 }
 

@@ -20,6 +20,8 @@ class LivenessCameraView extends StatefulWidget {
     ],
     this.targetPoseCount = 3,
     this.title = 'Verifikasi Wajah',
+    this.passiveCaptureOnly = false,
+    this.onReportTimeoutFailure,
   });
 
   final LivenessMode mode;
@@ -27,6 +29,8 @@ class LivenessCameraView extends StatefulWidget {
   final List<LivenessChallengeType> challenges;
   final int targetPoseCount;
   final String title;
+  final bool passiveCaptureOnly;
+  final VoidCallback? onReportTimeoutFailure;
 
   @override
   State<LivenessCameraView> createState() => _LivenessCameraViewState();
@@ -44,6 +48,7 @@ class _LivenessCameraViewState extends State<LivenessCameraView> {
       mode: widget.mode,
       challenges: widget.challenges,
       targetPoseCount: widget.targetPoseCount,
+      passiveCaptureOnly: widget.passiveCaptureOnly,
       onCompleted: widget.onCompleted,
     )
       ..addListener(_handleHaptics)
@@ -319,6 +324,14 @@ class _LivenessCameraViewState extends State<LivenessCameraView> {
                             ? _controller.retry
                             : _controller.initialize,
                       ),
+                      if (widget.onReportTimeoutFailure != null) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        SecondaryButton(
+                          label: 'Catat Gagal Liveness ke Log Uji',
+                          icon: Icons.fact_check_outlined,
+                          onPressed: widget.onReportTimeoutFailure,
+                        ),
+                      ],
                     ],
                   ],
                 ),

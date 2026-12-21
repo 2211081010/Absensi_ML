@@ -70,6 +70,7 @@ class DioClient {
               BaseOptions(
                 baseUrl: baseUrl,
                 connectTimeout: AppConfig.connectTimeout,
+                sendTimeout: AppConfig.sendTimeout,
                 receiveTimeout: AppConfig.receiveTimeout,
                 headers: const {'Accept': 'application/json'},
               ),
