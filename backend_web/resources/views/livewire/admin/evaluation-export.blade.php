@@ -1,15 +1,36 @@
 <div class="space-y-6">
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="space-y-1">
-            <flux:heading size="xl">Ekspor Log Evaluasi Skripsi (CSV)</flux:heading>
+            <div class="flex flex-wrap items-center gap-2">
+                <flux:heading size="xl">Ekspor Log Evaluasi Skripsi (CSV)</flux:heading>
+                @if ($evaluationModeEnabled)
+                    <flux:badge size="sm" variant="pill" color="amber">Mode Evaluasi Aktif</flux:badge>
+                @endif
+            </div>
             <flux:subheading>Unduh seluruh log percobaan (append-only, termasuk SPOOF_DETECTED &amp; retry) untuk perhitungan FAR/FRR/EER, APCER/BPCER, confusion matrix, dan latensi Bab 4.</flux:subheading>
         </div>
 
-        <flux:button variant="primary" icon="arrow-down-tray" wire:click="downloadCsv" wire:loading.attr="disabled">
-            <span wire:loading.remove wire:target="downloadCsv">Unduh CSV Evaluasi ({{ $summary['total'] }} baris)</span>
-            <span wire:loading wire:target="downloadCsv">Menyiapkan CSV...</span>
-        </flux:button>
+        <div class="flex flex-wrap items-center gap-2">
+            @if ($evaluationModeEnabled)
+                <flux:button variant="danger" icon="trash" wire:click="openBatchDeleteModal('probe_only')" wire:loading.attr="disabled">
+                    Hapus Data Uji
+                </flux:button>
+            @endif
+
+            <flux:button variant="primary" icon="arrow-down-tray" wire:click="downloadCsv" wire:loading.attr="disabled">
+                <span wire:loading.remove wire:target="downloadCsv">Unduh CSV Evaluasi ({{ $summary['total'] }} baris)</span>
+                <span wire:loading wire:target="downloadCsv">Menyiapkan CSV...</span>
+            </flux:button>
+        </div>
     </div>
+
+    @if (session('status'))
+        <flux:callout variant="success" icon="check-circle" heading="{{ session('status') }}" />
+    @endif
+
+    @if (session('warning'))
+        <flux:callout variant="warning" icon="exclamation-triangle" heading="{{ session('warning') }}" />
+    @endif
 
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-6">
         <div class="rounded-xl border border-zinc-200 bg-white px-4 py-3.5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
@@ -112,7 +133,7 @@
                         <th class="px-5 py-3">Decision &amp; Reason</th>
                         <th class="px-5 py-3">Test Label</th>
                         <th class="px-5 py-3">Timing Total</th>
-                        <th class="px-5 py-3 text-right">Bukti</th>
+                        <th class="px-5 py-3 text-right">{{ $evaluationModeEnabled ? 'Aksi' : 'Bukti' }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-zinc-100 bg-white dark:divide-zinc-800 dark:bg-zinc-900">
@@ -172,13 +193,21 @@
                                 {{ is_numeric($totalMs) ? number_format((float) $totalMs, 2).' ms' : '-' }}
                             </td>
                             <td class="whitespace-nowrap px-5 py-3.5 text-right">
-                                @if ($event->attendance_event_id !== null)
-                                    <flux:button size="xs" icon="eye" wire:click="$dispatch('open-attendance-evidence', { eventId: {{ $event->attendance_event_id }} })">
-                                        Inspeksi
-                                    </flux:button>
-                                @else
-                                    <span class="text-xs text-zinc-400 dark:text-zinc-500">-</span>
-                                @endif
+                                <div class="inline-flex items-center justify-end gap-1.5">
+                                    @if ($event->attendance_event_id !== null)
+                                        <flux:button size="xs" icon="eye" wire:click="$dispatch('open-attendance-evidence', { eventId: {{ $event->attendance_event_id }} })">
+                                            Inspeksi
+                                        </flux:button>
+                                    @endif
+
+                                    @if ($evaluationModeEnabled)
+                                        <flux:button size="xs" variant="danger" icon="trash" wire:click="openSingleDeleteModal({{ $event->id }})">
+                                            Hapus
+                                        </flux:button>
+                                    @elseif ($event->attendance_event_id === null)
+                                        <span class="text-xs text-zinc-400 dark:text-zinc-500">-</span>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -199,6 +228,136 @@
             <div class="border-t border-zinc-100 px-5 py-3 dark:border-zinc-800">{{ $events->links() }}</div>
         @endif
     </div>
+
+    @if ($evaluationModeEnabled)
+        <flux:modal wire:model="showDeleteModal" class="w-full max-w-lg">
+            <form wire:submit="deleteEvaluationData" class="space-y-4">
+                <div>
+                    <flux:heading size="lg">
+                        {{ $deleteScope === 'single' ? 'Hapus Log Evaluasi #'.$deletingLogId : 'Hapus Hasil Pengujian Evaluasi' }}
+                    </flux:heading>
+                    <flux:subheading>
+                        Tindakan ini menghapus data secara permanen dari database dan storage privat. Disarankan unduh CSV backup terlebih dahulu.
+                    </flux:subheading>
+                </div>
+
+                @if ($deleteScope === 'single' && $deletingLog)
+                    <div class="rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs dark:border-zinc-700 dark:bg-zinc-800/60">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-semibold text-zinc-900 dark:text-zinc-100">
+                                #{{ $deletingLog->id }} &bull; {{ $deletingLog->user?->name ?? 'User #'.$deletingLog->user_id }}
+                            </span>
+                            <div class="flex items-center gap-1.5">
+                                @if ($deletingLog->is_evaluation_probe)
+                                    <flux:badge size="sm" variant="pill" color="purple">PROBE</flux:badge>
+                                @endif
+                                <flux:badge size="sm" variant="pill">{{ $deletingLog->decision }}</flux:badge>
+                            </div>
+                        </div>
+                        <div class="mt-1 font-mono text-zinc-600 dark:text-zinc-400">
+                            {{ $deletingLog->date?->toDateString() ?? '-' }}
+                            @if ($deletingLog->test_label)
+                                &bull; label: {{ $deletingLog->test_label }}
+                            @endif
+                            @if ($deletingLog->reason_code)
+                                &bull; {{ $deletingLog->reason_code }}
+                            @endif
+                        </div>
+                    </div>
+                @else
+                    <div class="space-y-2">
+                        <div class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Pilih Cakupan Penghapusan</div>
+                        <flux:select wire:model.live="deleteScope">
+                            <option value="probe_only">Hanya Probe Uji (sesuai filter aktif, paling aman)</option>
+                            <option value="filtered_all">Semua Log Terfilter + Absensi Resmi Terkait</option>
+                        </flux:select>
+                    </div>
+
+                    <div class="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-300">
+                        <span class="font-medium text-zinc-800 dark:text-zinc-100">Filter aktif:</span>
+                        @if ($hasActiveFilters)
+                            <span class="font-mono">
+                                {{ collect([
+                                    $dateFrom !== '' ? 'dari='.$dateFrom : null,
+                                    $dateTo !== '' ? 'sampai='.$dateTo : null,
+                                    $userId !== '' ? 'user_id='.$userId : null,
+                                    $decisionFilter !== '' ? 'decision='.$decisionFilter : null,
+                                    $testLabelFilter !== '' ? 'test_label='.$testLabelFilter : null,
+                                    $modeFilter !== '' ? 'sumber='.$modeFilter : null,
+                                ])->filter()->implode(', ') }}
+                            </span>
+                        @else
+                            <span class="font-semibold text-amber-700 dark:text-amber-400">Tidak ada filter (semua data dalam cakupan)</span>
+                        @endif
+                    </div>
+
+                    @if ($deleteScope === 'filtered_all' && ! $hasActiveFilters)
+                        <flux:callout
+                            variant="danger"
+                            icon="exclamation-triangle"
+                            heading="Tanpa filter, seluruh log evaluasi dan absensi terkait di database akan dihapus permanen."
+                        />
+                    @endif
+                @endif
+
+                @if ($deletePreview)
+                    <div class="grid grid-cols-2 gap-2 rounded-lg border border-zinc-200 p-3 text-xs dark:border-zinc-700">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-zinc-500 dark:text-zinc-400">Log evaluasi</span>
+                            <span class="font-mono font-semibold tabular-nums text-zinc-900 dark:text-white">{{ $deletePreview['log_count'] }}</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-zinc-500 dark:text-zinc-400">Absensi terkait</span>
+                            <span class="font-mono font-semibold tabular-nums text-zinc-900 dark:text-white">{{ $deletePreview['attendance_event_count'] }}</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-zinc-500 dark:text-zinc-400">Folder debug crops</span>
+                            <span class="font-mono font-semibold tabular-nums text-zinc-900 dark:text-white">{{ $deletePreview['debug_dir_count'] }}</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-zinc-500 dark:text-zinc-400">Foto absensi</span>
+                            <span class="font-mono font-semibold tabular-nums text-zinc-900 dark:text-white">{{ $deletePreview['photo_count'] }}</span>
+                        </div>
+                    </div>
+                @endif
+
+                <p class="text-xs text-zinc-500 dark:text-zinc-400">
+                    Data <span class="font-mono">users</span>, <span class="font-mono">face_templates</span>, <span class="font-mono">face_template_samples</span>, folder <span class="font-mono">enrollments/</span>, <span class="font-mono">attendance_settings</span>, dan <span class="font-mono">holidays</span> <strong>tidak akan dihapus</strong>.
+                </p>
+
+                <flux:input
+                    label="Alasan Penghapusan (Opsional)"
+                    name="deleteReason"
+                    wire:model="deleteReason"
+                    placeholder="Contoh: Bersihkan data uji coba awal sebelum sampel Bab 4"
+                />
+
+                <flux:input
+                    label="Ketik HAPUS untuk konfirmasi"
+                    name="deleteConfirmText"
+                    wire:model="deleteConfirmText"
+                    placeholder="HAPUS"
+                    autocomplete="off"
+                />
+
+                <div class="flex justify-end gap-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+                    <flux:modal.close>
+                        <flux:button type="button" variant="ghost">Batal</flux:button>
+                    </flux:modal.close>
+                    <flux:button
+                        type="submit"
+                        variant="danger"
+                        icon="trash"
+                        wire:loading.attr="disabled"
+                        :disabled="! $deletePreview || $deletePreview['log_count'] === 0"
+                    >
+                        <span wire:loading.remove wire:target="deleteEvaluationData">Hapus Permanen</span>
+                        <span wire:loading wire:target="deleteEvaluationData">Menghapus...</span>
+                    </flux:button>
+                </div>
+            </form>
+        </flux:modal>
+    @endif
 
     <livewire:components.face-evidence-modal />
 </div>
