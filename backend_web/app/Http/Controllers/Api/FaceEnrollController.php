@@ -86,10 +86,11 @@ class FaceEnrollController extends Controller
         ]);
 
         $oldTemplateId = $user->active_template_id;
+        $mediaDisk = (string) config('filesystems.private_media_disk', 'local');
         $storedPaths = [];
 
         foreach ($photos as $index => $photo) {
-            $storedPaths[$index] = $photo->store("enrollments/{$user->id}/{$requestId}", 'local');
+            $storedPaths[$index] = $photo->store("enrollments/{$user->id}/{$requestId}", $mediaDisk);
         }
 
         try {
@@ -155,7 +156,7 @@ class FaceEnrollController extends Controller
             });
         } catch (\Throwable $e) {
             foreach ($storedPaths as $path) {
-                Storage::disk('local')->delete($path);
+                Storage::disk($mediaDisk)->delete($path);
             }
             throw $e;
         }

@@ -288,7 +288,8 @@ class AttendanceController extends Controller
             ? $this->policy->resolveAttendanceStatus($type, $capturedAt, $setting)
             : null;
 
-        $photoPath = $photo->store("attendances/{$user->id}/{$dateStr}", 'local');
+        $mediaDisk = (string) config('filesystems.private_media_disk', 'local');
+        $photoPath = $photo->store("attendances/{$user->id}/{$dateStr}", $mediaDisk);
 
         $attributes = [
             'template_id' => $template->id,
@@ -334,12 +335,12 @@ class AttendanceController extends Controller
                 ], $attributes));
             }
         } catch (\Throwable $e) {
-            Storage::disk('local')->delete($photoPath);
+            Storage::disk($mediaDisk)->delete($photoPath);
             throw $e;
         }
 
         if ($oldPhotoPath && $oldPhotoPath !== $photoPath) {
-            Storage::disk('local')->delete($oldPhotoPath);
+            Storage::disk($mediaDisk)->delete($oldPhotoPath);
             EvaluationLog::query()
                 ->where('photo_path', $oldPhotoPath)
                 ->update(['photo_path' => null]);
@@ -454,8 +455,9 @@ class AttendanceController extends Controller
      */
     private function persistDebugCrops(EvaluationLog $log, UploadedFile $photo, ?array $debugCrops): void
     {
+        $mediaDisk = (string) config('filesystems.private_media_disk', 'local');
         $dir = "evaluation_debug/{$log->id}";
-        Storage::disk('local')->put(
+        Storage::disk($mediaDisk)->put(
             "{$dir}/1_loose_precrop.jpg",
             (string) file_get_contents($photo->getRealPath()),
         );
@@ -465,7 +467,7 @@ class AttendanceController extends Controller
             if (is_string($fasB64) && $fasB64 !== '') {
                 $decodedFas = base64_decode($fasB64, true);
                 if ($decodedFas !== false) {
-                    Storage::disk('local')->put("{$dir}/2_fas_context_crop.jpg", $decodedFas);
+                    Storage::disk($mediaDisk)->put("{$dir}/2_fas_context_crop.jpg", $decodedFas);
                 }
             }
 
@@ -473,7 +475,7 @@ class AttendanceController extends Controller
             if (is_string($alignedB64) && $alignedB64 !== '') {
                 $decodedAligned = base64_decode($alignedB64, true);
                 if ($decodedAligned !== false) {
-                    Storage::disk('local')->put("{$dir}/3_aligned_112x112.jpg", $decodedAligned);
+                    Storage::disk($mediaDisk)->put("{$dir}/3_aligned_112x112.jpg", $decodedAligned);
                 }
             }
         }

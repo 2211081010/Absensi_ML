@@ -12,17 +12,24 @@ class PrivateMediaController extends Controller
 {
     public function attendancePhoto(AttendanceEvent $attendanceEvent): StreamedResponse
     {
+        $disk = $this->diskName();
         $path = $attendanceEvent->photo_path;
-        abort_if(! $path || ! Storage::disk('local')->exists($path), 404);
+        abort_if(! $path || ! Storage::disk($disk)->exists($path), 404);
 
-        return Storage::disk('local')->response($path);
+        return Storage::disk($disk)->response($path);
     }
 
     public function templateSample(FaceTemplateSample $sample): StreamedResponse
     {
+        $disk = $this->diskName();
         $path = $sample->sample_photo_path;
-        abort_if(! $path || ! Storage::disk('local')->exists($path), 404);
+        abort_if(! $path || ! Storage::disk($disk)->exists($path), 404);
 
-        return Storage::disk('local')->response($path);
+        return Storage::disk($disk)->response($path);
+    }
+
+    private function diskName(): string
+    {
+        return (string) config('filesystems.private_media_disk', 'local');
     }
 }
