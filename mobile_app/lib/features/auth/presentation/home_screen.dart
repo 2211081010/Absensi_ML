@@ -527,7 +527,10 @@ class _EvaluationProbeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final semantic = context.semantic;
     final label = config.selectedTestLabel;
+    final guide = AppConfig.guideForTestLabel(label);
     final probeActive = config.isEvaluationProbeActive;
+    final showBypassMismatch =
+        guide != null && !guide.isSpoofScenario && config.isPassiveFasBypassActive;
 
     return Container(
       key: const Key('home_evaluation_probe_card'),
@@ -551,7 +554,7 @@ class _EvaluationProbeCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   label != null
-                      ? 'Mode Uji Skripsi: $label'
+                      ? 'Mode Uji Skripsi: ${guide?.dropdownLabel ?? label}'
                       : 'Mode Uji Skripsi Aktif (Label belum dipilih)',
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         color: semantic.warning.fg,
@@ -570,7 +573,50 @@ class _EvaluationProbeCard extends StatelessWidget {
               ),
             ],
           ),
+          if (guide != null) ...[
+            const SizedBox(height: 4),
+            Container(
+              key: const Key('home_test_label_instruction'),
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              decoration: BoxDecoration(
+                color: semantic.surface,
+                borderRadius: AppRadius.control,
+                border: Border.all(color: semantic.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Subjek: ${guide.subject}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: semantic.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    guide.instruction,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (showBypassMismatch) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Perhatian: Bypass Active Liveness masih ON. Buka "Atur" untuk mematikannya pada skenario ${guide.label}.',
+              key: const Key('home_bypass_mismatch_warning'),
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: semantic.error.fg,
+              ),
+            ),
+          ],
           if (probeActive) ...[
+            const SizedBox(height: 6),
             Text(
               config.isPassiveFasBypassActive
                   ? 'Mode Probe Evaluasi • Bypass Active Liveness (uji Passive MiniFASNet)'

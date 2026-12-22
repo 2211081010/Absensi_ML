@@ -281,8 +281,33 @@ class _ServerSettingsSheetState extends ConsumerState<ServerSettingsSheet> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.sm),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        key: const Key('show_all_test_label_guides_button'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: semantic.warning.fg,
+                          minimumSize: const Size(0, 30),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () => _showAllTestGuidesDialog(context),
+                        icon: const Icon(Icons.help_outline, size: 15),
+                        label: const Text(
+                          'Panduan 8 Label Uji',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
                     DropdownButtonFormField<String>(
+                      key: const Key('test_label_dropdown'),
                       isExpanded: true,
                       initialValue: config.selectedTestLabel ?? '',
                       decoration: const InputDecoration(
@@ -291,14 +316,21 @@ class _ServerSettingsSheetState extends ConsumerState<ServerSettingsSheet> {
                       items: [
                         const DropdownMenuItem<String>(
                           value: '',
-                          child: Text('Tanpa Label (Produksi Normal)'),
-                        ),
-                        ...AppConfig.testLabels.map(
-                          (label) => DropdownMenuItem<String>(
-                            value: label,
-                            child: Text(label),
+                          child: Text(
+                            'Tanpa Label (Produksi Normal)',
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        ...AppConfig.testLabels.map((label) {
+                          final guide = AppConfig.guideForTestLabel(label);
+                          return DropdownMenuItem<String>(
+                            value: label,
+                            child: Text(
+                              guide?.dropdownLabel ?? label,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          );
+                        }),
                       ],
                       onChanged: (val) => ref
                           .read(appConfigProvider.notifier)
@@ -306,6 +338,17 @@ class _ServerSettingsSheetState extends ConsumerState<ServerSettingsSheet> {
                     ),
                     if (config.selectedTestLabel != null &&
                         config.selectedTestLabel!.isNotEmpty) ...[
+                      if (AppConfig.guideForTestLabel(
+                            config.selectedTestLabel,
+                          )
+                          case final selectedGuide?) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        _TestLabelGuideCard(
+                          key: const Key('test_label_guide_card'),
+                          guide: selectedGuide,
+                          bypassEnabled: config.bypassActiveLivenessForFasTest,
+                        ),
+                      ],
                       const SizedBox(height: AppSpacing.xs),
                       SwitchListTile.adaptive(
                         contentPadding: EdgeInsets.zero,
@@ -387,6 +430,165 @@ class _ServerSettingsSheetState extends ConsumerState<ServerSettingsSheet> {
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  void _showAllTestGuidesDialog(BuildContext context) {
+    final semantic = context.semantic;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const Key('all_test_label_guides_dialog'),
+        title: const Text('Panduan Pengambilan Sampel Uji'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final label in AppConfig.testLabels)
+                  if (AppConfig.guideForTestLabel(label) case final guide?)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      decoration: BoxDecoration(
+                        color: semantic.surfaceSubtle,
+                        borderRadius: AppRadius.control,
+                        border: Border.all(color: semantic.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            guide.dropdownLabel,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Subjek: ${guide.subject}',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: semantic.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            guide.instruction,
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                        ],
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TestLabelGuideCard extends StatelessWidget {
+  const _TestLabelGuideCard({
+    super.key,
+    required this.guide,
+    required this.bypassEnabled,
+  });
+
+  final TestLabelGuide guide;
+  final bool bypassEnabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final semantic = context.semantic;
+    final showBypassMismatch = !guide.isSpoofScenario && bypassEnabled;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: semantic.surface,
+        borderRadius: AppRadius.control,
+        border: Border.all(color: semantic.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.assignment_outlined,
+                size: 16,
+                color: semantic.warning.fg,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  guide.shortTitle,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Siapa/Media yang difoto: ${guide.subject}',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: semantic.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Yang harus dilakukan: ${guide.instruction}',
+            style: const TextStyle(fontSize: 12),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Pengaturan sakelar: ${guide.toggleTip}',
+            style: TextStyle(
+              fontSize: 11.5,
+              color: semantic.textSecondary,
+            ),
+          ),
+          if (showBypassMismatch) ...[
+            const SizedBox(height: 6),
+            Container(
+              key: const Key('bypass_mismatch_warning'),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              decoration: BoxDecoration(
+                color: semantic.error.bg,
+                borderRadius: AppRadius.control,
+                border: Border.all(color: semantic.error.border),
+              ),
+              child: Text(
+                'Perhatian: Bypass Active Liveness sedang ON. Matikan sakelar di bawah agar pengujian ${guide.label} mengikuti liveness normal.',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: semantic.error.fg,
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

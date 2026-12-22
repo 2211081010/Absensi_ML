@@ -37,6 +37,91 @@ class AppConfig {
     'spoof_video',
   ];
 
+  /// Panduan ringkas setiap skenario `test_label` untuk memandu penguji lapangan.
+  static const Map<String, TestLabelGuide> testLabelGuides = {
+    'genuine': TestLabelGuide(
+      label: 'genuine',
+      shortTitle: 'Wajah Asli (Cahaya Normal)',
+      subject: 'Pemilik akun asli',
+      instruction:
+          'Arahkan wajah asli ke kamera di ruangan terang/normal tanpa masker atau kacamata gelap, lalu ikuti instruksi liveness.',
+      toggleTip: 'Biarkan Bypass Active Liveness = OFF.',
+      isSpoofScenario: false,
+    ),
+    'genuine_low_light': TestLabelGuide(
+      label: 'genuine_low_light',
+      shortTitle: 'Wajah Asli (Minim Cahaya)',
+      subject: 'Pemilik akun asli',
+      instruction:
+          'Ambil sampel di ruangan redup/malam hari atau agak membelakangi sumber cahaya, lalu ikuti instruksi liveness.',
+      toggleTip: 'Biarkan Bypass Active Liveness = OFF.',
+      isSpoofScenario: false,
+    ),
+    'genuine_glasses': TestLabelGuide(
+      label: 'genuine_glasses',
+      shortTitle: 'Wajah Asli (Berkacamata)',
+      subject: 'Pemilik akun asli memakai kacamata',
+      instruction:
+          'Gunakan kacamata (baca/bening atau hitam sesuai variasi uji), hadapkan wajah lurus ke kamera, dan ikuti liveness.',
+      toggleTip: 'Biarkan Bypass Active Liveness = OFF.',
+      isSpoofScenario: false,
+    ),
+    'genuine_aging': TestLabelGuide(
+      label: 'genuine_aging',
+      shortTitle: 'Wajah Asli (Perubahan Penampilan / Jeda Waktu)',
+      subject: 'Pemilik akun asli',
+      instruction:
+          'Ambil sampel dengan jeda waktu setelah pendaftaran awal atau saat gaya rambut/kumis/jenggot berbeda, lalu ikuti liveness.',
+      toggleTip: 'Biarkan Bypass Active Liveness = OFF.',
+      isSpoofScenario: false,
+    ),
+    'impostor': TestLabelGuide(
+      label: 'impostor',
+      shortTitle: 'Wajah Orang Lain (Uji Penolakan)',
+      subject: 'Orang lain (BUKAN pemilik akun yang sedang login)',
+      instruction:
+          'Tetap login memakai akun target, lalu minta orang lain mengarahkan wajah aslinya ke kamera dan mengikuti liveness.',
+      toggleTip:
+          'Biarkan Bypass Active Liveness = OFF (hasil yang diharapkan: REJECT / FACE_MISMATCH).',
+      isSpoofScenario: false,
+    ),
+    'spoof_photo': TestLabelGuide(
+      label: 'spoof_photo',
+      shortTitle: 'Serangan Foto Cetak Kertas',
+      subject: 'Cetakan foto wajah pemilik akun di kertas',
+      instruction:
+          'Pegang kertas foto wajah pemilik akun tepat di dalam bingkai oval kamera dengan jarak stabil.',
+      toggleTip:
+          'OFF = uji Hybrid penuh (tekan "Catat Gagal Liveness" bila timeout 15 dtk). ON = kirim langsung ke MiniFASNet (ukur APCER/BPCER).',
+      isSpoofScenario: true,
+    ),
+    'spoof_screen': TestLabelGuide(
+      label: 'spoof_screen',
+      shortTitle: 'Serangan Foto di Layar HP/Monitor',
+      subject: 'Foto statis wajah pemilik akun di layar HP/laptop lain',
+      instruction:
+          'Tampilkan foto wajah pemilik akun di layar perangkat lain, lalu arahkan ke dalam bingkai oval kamera.',
+      toggleTip:
+          'OFF = uji Hybrid penuh (tekan "Catat Gagal Liveness" bila timeout 15 dtk). ON = kirim langsung ke MiniFASNet (ukur APCER/BPCER).',
+      isSpoofScenario: true,
+    ),
+    'spoof_video': TestLabelGuide(
+      label: 'spoof_video',
+      shortTitle: 'Serangan Rekaman Video di Layar',
+      subject: 'Video wajah pemilik akun di layar HP/laptop lain',
+      instruction:
+          'Putar video wajah pemilik akun (mis. sedang berkedip/menoleh) di layar perangkat lain tepat di depan kamera.',
+      toggleTip:
+          'Uji dengan Bypass OFF (ketahanan Hybrid terhadap video bergerak) maupun Bypass ON (uji murni Passive MiniFASNet).',
+      isSpoofScenario: true,
+    ),
+  };
+
+  static TestLabelGuide? guideForTestLabel(String? label) {
+    if (label == null || label.isEmpty) return null;
+    return testLabelGuides[label];
+  }
+
   static String normalizeBaseUrl(String rawUrl) {
     var cleaned = rawUrl.trim();
     if (cleaned.isEmpty) {
@@ -69,6 +154,26 @@ class AppConfig {
 
     return cleaned;
   }
+}
+
+class TestLabelGuide {
+  const TestLabelGuide({
+    required this.label,
+    required this.shortTitle,
+    required this.subject,
+    required this.instruction,
+    required this.toggleTip,
+    required this.isSpoofScenario,
+  });
+
+  final String label;
+  final String shortTitle;
+  final String subject;
+  final String instruction;
+  final String toggleTip;
+  final bool isSpoofScenario;
+
+  String get dropdownLabel => '$label — $shortTitle';
 }
 
 class AppConfigState {
