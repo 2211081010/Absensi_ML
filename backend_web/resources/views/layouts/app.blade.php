@@ -21,9 +21,7 @@
             $navIsAdmin = $navUser?->hasRole('admin') ?? false;
             $navRoleLabel = ucfirst((string) ($navUser?->getRoleNames()->first() ?? 'user'));
             $pendingReviewCount = $navIsAdmin
-                ? \App\Models\AttendanceEvent::query()
-                    ->where('decision', \App\Enums\VerificationDecision::SOFT_REJECT->value)
-                    ->count()
+                ? \App\Services\AttendanceReportService::cachedPendingSoftRejectCount()
                 : 0;
         @endphp
 
@@ -32,7 +30,7 @@
                 <flux:sidebar.brand
                     href="{{ route('dashboard') }}"
                     name="Absensi CNN"
-                    wire:navigate
+                    wire:navigate.hover
                 >
                     <x-slot name="logo">
                         <div class="flex size-8 items-center justify-center rounded-lg bg-zinc-900 text-white shadow-xs dark:bg-white dark:text-zinc-900">
@@ -46,20 +44,20 @@
 
             <flux:sidebar.nav>
                 <flux:sidebar.group heading="Utama" class="grid">
-                    <flux:sidebar.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
+                    <flux:sidebar.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate.hover>
                         Dashboard
                     </flux:sidebar.item>
                 </flux:sidebar.group>
 
                 @if ($navIsAdmin)
                     <flux:sidebar.group heading="Manajemen" class="grid">
-                        <flux:sidebar.item icon="users" :href="route('admin.users')" :current="request()->routeIs('admin.users')" wire:navigate>
+                        <flux:sidebar.item icon="users" :href="route('admin.users')" :current="request()->routeIs('admin.users')" wire:navigate.hover>
                             Karyawan Akun
                         </flux:sidebar.item>
-                        <flux:sidebar.item icon="cog-6-tooth" :href="route('admin.settings')" :current="request()->routeIs('admin.settings')" wire:navigate>
+                        <flux:sidebar.item icon="cog-6-tooth" :href="route('admin.settings')" :current="request()->routeIs('admin.settings')" wire:navigate.hover>
                             Jadwal Threshold
                         </flux:sidebar.item>
-                        <flux:sidebar.item icon="calendar-days" :href="route('admin.holidays')" :current="request()->routeIs('admin.holidays')" wire:navigate>
+                        <flux:sidebar.item icon="calendar-days" :href="route('admin.holidays')" :current="request()->routeIs('admin.holidays')" wire:navigate.hover>
                             Hari Libur
                         </flux:sidebar.item>
                     </flux:sidebar.group>
@@ -67,7 +65,7 @@
 
                 @if ($navIsAdmin)
                     <flux:sidebar.group heading="Biometrik Audit" class="grid">
-                        <flux:sidebar.item icon="identification" :href="route('admin.face-audit')" :current="request()->routeIs('admin.face-audit')" wire:navigate>
+                        <flux:sidebar.item icon="identification" :href="route('admin.face-audit')" :current="request()->routeIs('admin.face-audit')" wire:navigate.hover>
                             Audit Wajah
                         </flux:sidebar.item>
                         <flux:sidebar.item
@@ -76,17 +74,17 @@
                             :current="request()->routeIs('admin.soft-reject-queue')"
                             :badge="$pendingReviewCount > 0 ? $pendingReviewCount : null"
                             badge-color="amber"
-                            wire:navigate
+                            wire:navigate.hover
                         >
                             Review Queue
                         </flux:sidebar.item>
                     </flux:sidebar.group>
 
                     <flux:sidebar.group heading="Laporan Evaluasi" class="grid">
-                        <flux:sidebar.item icon="chart-bar" :href="route('admin.reports')" :current="request()->routeIs('admin.reports')" wire:navigate>
+                        <flux:sidebar.item icon="chart-bar" :href="route('admin.reports')" :current="request()->routeIs('admin.reports')" wire:navigate.hover>
                             Laporan Kehadiran
                         </flux:sidebar.item>
-                        <flux:sidebar.item icon="arrow-down-tray" :href="route('admin.evaluation-export')" :current="request()->routeIs('admin.evaluation-export')" wire:navigate>
+                        <flux:sidebar.item icon="arrow-down-tray" :href="route('admin.evaluation-export')" :current="request()->routeIs('admin.evaluation-export')" wire:navigate.hover>
                             Ekspor Evaluasi CSV
                         </flux:sidebar.item>
                     </flux:sidebar.group>
@@ -118,7 +116,7 @@
                         <div class="capitalize">{{ $navRoleLabel }}</div>
                     </div>
                     <flux:menu.separator />
-                    <flux:menu.item icon="user" :href="route('profile')" wire:navigate>Profil Akun</flux:menu.item>
+                    <flux:menu.item icon="user" :href="route('profile')" wire:navigate.hover>Profil Akun</flux:menu.item>
                     <flux:menu.separator />
                     <form method="POST" action="{{ route('logout') }}" class="w-full">
                         @csrf

@@ -4,6 +4,7 @@ services:
     runtime: docker
     rootDir: backend_web
     plan: free
+    region: singapore
     healthCheckPath: /up
     envVars:
       - key: APP_NAME
@@ -36,8 +37,10 @@ services:
         sync: false
       - key: DB_SSLMODE
         value: require
+      - key: DB_PERSISTENT
+        value: "true"
       - key: SESSION_DRIVER
-        value: database
+        value: cookie
       - key: CACHE_STORE
         value: database
       - key: QUEUE_CONNECTION
@@ -73,6 +76,6 @@ services:
       - key: EVALUATION_SAVE_DEBUG_CROPS
         value: "false"
       - key: RUN_MIGRATIONS
-        value: "true"
+        value: "false"
       - key: RUN_SEEDERS
         value: "false"

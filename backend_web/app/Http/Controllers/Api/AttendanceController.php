@@ -15,6 +15,7 @@ use App\Models\AttendanceSetting;
 use App\Models\EvaluationLog;
 use App\Services\AiServiceClient;
 use App\Services\AttendancePolicy;
+use App\Services\AttendanceReportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -334,6 +335,8 @@ class AttendanceController extends Controller
                     'type' => $type->value,
                 ], $attributes));
             }
+
+            AttendanceReportService::forgetPendingSoftRejectCount();
         } catch (\Throwable $e) {
             Storage::disk($mediaDisk)->delete($photoPath);
             throw $e;
@@ -424,6 +427,8 @@ class AttendanceController extends Controller
             'review_requested_at' => now(),
             'override_reason' => $request->validated('note') ?? $attendanceEvent->override_reason,
         ])->save();
+
+        AttendanceReportService::forgetPendingSoftRejectCount();
 
         return response()->json([
             'event_id' => $attendanceEvent->id,

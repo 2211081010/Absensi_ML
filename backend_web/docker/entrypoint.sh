@@ -19,7 +19,7 @@ chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
 
 php artisan config:cache --ansi
 php artisan route:cache --ansi
-php artisan view:cache --ansi
+php artisan event:cache --ansi
 
 if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
     echo "[entrypoint] Running database migrations..."

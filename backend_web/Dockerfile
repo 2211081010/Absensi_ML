@@ -65,6 +65,8 @@ RUN printf '%s\n' \
     'opcache.interned_strings_buffer=16' \
     'opcache.max_accelerated_files=10000' \
     'opcache.validate_timestamps=0' \
+    'realpath_cache_size=4096K' \
+    'realpath_cache_ttl=600' \
     > /usr/local/etc/php/conf.d/99-production.ini
 
 COPY . /var/www/html
@@ -76,6 +78,7 @@ RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
     && chmod +x /usr/local/bin/docker-entrypoint.sh \
     && mkdir -p storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && php artisan package:discover --ansi \
+    && php artisan view:cache --ansi \
     && chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
 
 EXPOSE 10000

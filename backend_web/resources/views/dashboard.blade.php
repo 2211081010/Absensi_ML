@@ -24,28 +24,60 @@
         ? $reportService->getVerificationStats(7)
         : ['total' => 0, 'accept' => 0, 'override_approved' => 0, 'soft_reject' => 0, 'reject' => 0, 'soft_reject_ratio' => 0.0];
 
-    $employeeQuery = User::query()->whereHas('roles', fn ($q) => $q->where('name', 'employee'));
-    $totalEmployees = (clone $employeeQuery)->count();
-    $approvedFaces = (clone $employeeQuery)->where('face_status', FaceStatus::APPROVED->value)->count();
-    $pendingFaces = (clone $employeeQuery)
-        ->whereIn('face_status', [FaceStatus::UNREGISTERED->value, FaceStatus::REENROLL_REQUIRED->value])
-        ->count();
-    $disabledFaces = (clone $employeeQuery)->where('face_status', FaceStatus::DISABLED->value)->count();
+    $employeeCounts = $isAdmin
+        ? User::query()
+            ->whereHas('roles', fn ($q) => $q->where('name', 'employee'))
+            ->toBase()
+            ->selectRaw(
+                'COUNT(*) as total_count, '
+                .'COALESCE(SUM(CASE WHEN face_status = ? THEN 1 ELSE 0 END), 0) as approved_count, '
+                .'COALESCE(SUM(CASE WHEN face_status IN (?, ?) THEN 1 ELSE 0 END), 0) as pending_count, '
+                .'COALESCE(SUM(CASE WHEN face_status = ? THEN 1 ELSE 0 END), 0) as disabled_count',
+                [
+                    FaceStatus::APPROVED->value,
+                    FaceStatus::UNREGISTERED->value,
+                    FaceStatus::REENROLL_REQUIRED->value,
+                    FaceStatus::DISABLED->value,
+                ],
+            )
+            ->first()
+        : null;
 
-    $pendingReviewCount = AttendanceEvent::query()
-        ->where('decision', VerificationDecision::SOFT_REJECT->value)
-        ->count();
-    $requestedReviewCount = AttendanceEvent::query()
-        ->where('decision', VerificationDecision::SOFT_REJECT->value)
-        ->whereNotNull('review_requested_at')
-        ->count();
+    $totalEmployees = (int) ($employeeCounts->total_count ?? 0);
+    $approvedFaces = (int) ($employeeCounts->approved_count ?? 0);
+    $pendingFaces = (int) ($employeeCounts->pending_count ?? 0);
+    $disabledFaces = (int) ($employeeCounts->disabled_count ?? 0);
 
-    $upcomingHolidays = Holiday::query()
-        ->where('is_active', true)
-        ->whereDate('date', '>=', $todayImmutable->toDateString())
-        ->orderBy('date')
-        ->limit(3)
-        ->get();
+    $reviewCounts = $isAdmin
+        ? AttendanceEvent::query()
+            ->toBase()
+            ->where('decision', VerificationDecision::SOFT_REJECT->value)
+            ->selectRaw(
+                'COUNT(*) as pending_count, '
+                .'COALESCE(SUM(CASE WHEN review_requested_at IS NOT NULL THEN 1 ELSE 0 END), 0) as requested_count'
+            )
+            ->first()
+        : null;
+
+    $pendingReviewCount = (int) ($reviewCounts->pending_count ?? 0);
+    $requestedReviewCount = (int) ($reviewCounts->requested_count ?? 0);
+
+    if ($isAdmin) {
+        \Illuminate\Support\Facades\Cache::put(
+            AttendanceReportService::SOFT_REJECT_BADGE_CACHE_KEY,
+            $pendingReviewCount,
+            15,
+        );
+    }
+
+    $upcomingHolidays = $isAdmin
+        ? Holiday::query()
+            ->where('is_active', true)
+            ->whereDate('date', '>=', $todayImmutable->toDateString())
+            ->orderBy('date')
+            ->limit(3)
+            ->get()
+        : collect();
 
     $dayNames = [1 => 'Sen', 2 => 'Sel', 3 => 'Rab', 4 => 'Kam', 5 => 'Jum', 6 => 'Sab', 7 => 'Min'];
     $activeWorkDayLabels = collect($setting->work_days ?? [1, 2, 3, 4, 5])

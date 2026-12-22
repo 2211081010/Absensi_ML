@@ -9,6 +9,7 @@ use App\Models\AttendanceEvent;
 use App\Models\AttendanceSetting;
 use App\Models\EvaluationLog;
 use App\Services\AttendancePolicy;
+use App\Services\AttendanceReportService;
 use App\Services\AuditLogger;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -82,6 +83,8 @@ class SoftRejectReviewQueue extends Component
             'override_reason' => $validated['overrideReason'],
             'override_at' => now(),
         ]);
+
+        AttendanceReportService::forgetPendingSoftRejectCount();
 
         EvaluationLog::query()
             ->where('attendance_event_id', $event->id)

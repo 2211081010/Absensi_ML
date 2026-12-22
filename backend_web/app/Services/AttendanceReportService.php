@@ -11,12 +11,29 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonPeriod;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 class AttendanceReportService
 {
+    public const SOFT_REJECT_BADGE_CACHE_KEY = 'admin:soft_reject_pending_count';
+
     public function __construct(
         private readonly AttendancePolicy $policy,
     ) {}
+
+    public static function cachedPendingSoftRejectCount(): int
+    {
+        return (int) Cache::remember(self::SOFT_REJECT_BADGE_CACHE_KEY, 15, static function (): int {
+            return AttendanceEvent::query()
+                ->where('decision', VerificationDecision::SOFT_REJECT->value)
+                ->count();
+        });
+    }
+
+    public static function forgetPendingSoftRejectCount(): void
+    {
+        Cache::forget(self::SOFT_REJECT_BADGE_CACHE_KEY);
+    }
 
     /**
      * Menghasilkan rekap harian karyawan (present, incomplete, absent, holiday, off_day)
@@ -151,19 +168,22 @@ class AttendanceReportService
     {
         $from = CarbonImmutable::now()->subDays(max(0, $days - 1))->toDateString();
 
-        $events = AttendanceEvent::query()
+        $counts = AttendanceEvent::query()
+            ->toBase()
             ->whereDate('date', '>=', $from)
-            ->get(['decision']);
+            ->selectRaw('decision, COUNT(*) as aggregate')
+            ->groupBy('decision')
+            ->pluck('aggregate', 'decision');
 
-        $total = $events->count();
-        $softReject = $events->where('decision', VerificationDecision::SOFT_REJECT)->count();
+        $total = (int) $counts->sum();
+        $softReject = (int) ($counts[VerificationDecision::SOFT_REJECT->value] ?? 0);
 
         return [
             'total' => $total,
-            'accept' => $events->where('decision', VerificationDecision::ACCEPT)->count(),
-            'override_approved' => $events->where('decision', VerificationDecision::OVERRIDE_APPROVED)->count(),
+            'accept' => (int) ($counts[VerificationDecision::ACCEPT->value] ?? 0),
+            'override_approved' => (int) ($counts[VerificationDecision::OVERRIDE_APPROVED->value] ?? 0),
             'soft_reject' => $softReject,
-            'reject' => $events->where('decision', VerificationDecision::REJECT)->count(),
+            'reject' => (int) ($counts[VerificationDecision::REJECT->value] ?? 0),
             'soft_reject_ratio' => $total > 0 ? round(($softReject / $total) * 100, 1) : 0.0,
         ];
     }
