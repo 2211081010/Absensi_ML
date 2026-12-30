@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Enums\AuditAction;
 use App\Enums\FaceStatus;
 use App\Enums\VerificationDecision;
+use App\Livewire\Concerns\WithTablePagination;
 use App\Models\AttendanceEvent;
 use App\Models\AttendanceSetting;
 use App\Models\EvaluationLog;
@@ -13,12 +14,11 @@ use App\Services\AttendanceReportService;
 use App\Services\AuditLogger;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
-use Livewire\WithPagination;
 
 #[Layout('layouts.app')]
 class SoftRejectReviewQueue extends Component
 {
-    use WithPagination;
+    use WithTablePagination;
 
     public string $search = '';
 
@@ -135,22 +135,23 @@ class SoftRejectReviewQueue extends Component
     {
         $setting = AttendanceSetting::current();
 
-        $events = AttendanceEvent::query()
-            ->with('user')
-            ->where('decision', VerificationDecision::SOFT_REJECT->value)
-            ->when($this->search !== '', function ($query): void {
-                $term = '%'.mb_strtolower(trim($this->search)).'%';
-                $query->whereHas('user', function ($q) use ($term): void {
-                    $q->whereRaw('LOWER(name) LIKE ?', [$term])
-                        ->orWhereRaw("LOWER(COALESCE(employee_number, '')) LIKE ?", [$term]);
-                });
-            })
-            ->when($this->requestFilter === 'requested', function ($query): void {
-                $query->whereNotNull('review_requested_at');
-            })
-            ->orderByRaw('review_requested_at IS NULL ASC')
-            ->orderByDesc('captured_at')
-            ->paginate(10);
+        $events = $this->paginateQuery(
+            AttendanceEvent::query()
+                ->with('user')
+                ->where('decision', VerificationDecision::SOFT_REJECT->value)
+                ->when($this->search !== '', function ($query): void {
+                    $term = '%'.mb_strtolower(trim($this->search)).'%';
+                    $query->whereHas('user', function ($q) use ($term): void {
+                        $q->whereRaw('LOWER(name) LIKE ?', [$term])
+                            ->orWhereRaw("LOWER(COALESCE(employee_number, '')) LIKE ?", [$term]);
+                    });
+                })
+                ->when($this->requestFilter === 'requested', function ($query): void {
+                    $query->whereNotNull('review_requested_at');
+                })
+                ->orderByRaw('review_requested_at IS NULL ASC')
+                ->orderByDesc('captured_at')
+        );
 
         $selectedEvent = $this->selectedEventId
             ? AttendanceEvent::query()->with('user')->find($this->selectedEventId)

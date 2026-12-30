@@ -3,16 +3,16 @@
 namespace App\Livewire\Admin;
 
 use App\Enums\HolidayType;
+use App\Livewire\Concerns\WithTablePagination;
 use App\Models\Holiday;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
-use Livewire\WithPagination;
 
 #[Layout('layouts.app')]
 class Holidays extends Component
 {
-    use WithPagination;
+    use WithTablePagination;
 
     public string $search = '';
 
@@ -143,21 +143,22 @@ class Holidays extends Component
 
     public function render()
     {
-        $holidays = Holiday::query()
-            ->with('creator')
-            ->when($this->search !== '', function ($query): void {
-                $term = '%'.mb_strtolower(trim($this->search)).'%';
-                $query->whereRaw('LOWER(name) LIKE ?', [$term]);
-            })
-            ->when($this->typeFilter !== '', function ($query): void {
-                $query->where('type', $this->typeFilter);
-            })
-            ->when($this->yearFilter !== '', function ($query): void {
-                $year = (int) $this->yearFilter;
-                $query->whereBetween('date', ["{$year}-01-01", "{$year}-12-31"]);
-            })
-            ->orderByDesc('date')
-            ->paginate(10);
+        $holidays = $this->paginateQuery(
+            Holiday::query()
+                ->with('creator')
+                ->when($this->search !== '', function ($query): void {
+                    $term = '%'.mb_strtolower(trim($this->search)).'%';
+                    $query->whereRaw('LOWER(name) LIKE ?', [$term]);
+                })
+                ->when($this->typeFilter !== '', function ($query): void {
+                    $query->where('type', $this->typeFilter);
+                })
+                ->when($this->yearFilter !== '', function ($query): void {
+                    $year = (int) $this->yearFilter;
+                    $query->whereBetween('date', ["{$year}-01-01", "{$year}-12-31"]);
+                })
+                ->orderByDesc('date')
+        );
 
         $availableYears = Holiday::query()
             ->select('date')

@@ -71,7 +71,7 @@
         </div>
     </div>
 
-    <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+    <div data-table-card class="scroll-mt-4 rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
         <div class="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-100 p-4 dark:border-zinc-800">
             <div class="flex flex-wrap items-end gap-3">
                 <div class="w-full sm:w-40">
@@ -136,7 +136,11 @@
                         <th class="px-5 py-3 text-right">{{ $evaluationModeEnabled ? 'Aksi' : 'Bukti' }}</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-zinc-100 bg-white dark:divide-zinc-800 dark:bg-zinc-900">
+                <tbody
+                    class="divide-y divide-zinc-100 bg-white transition-opacity dark:divide-zinc-800 dark:bg-zinc-900"
+                    wire:loading.class="opacity-50 pointer-events-none"
+                    wire:target="dateFrom,dateTo,userId,decisionFilter,testLabelFilter,modeFilter,resetFilters,previousPage,nextPage,gotoPage,setPage,perPage"
+                >
                     @forelse ($events as $event)
                         @php
                             $decValue = $event->decision ?? '-';
@@ -224,9 +228,11 @@
             </table>
         </div>
 
-        @if ($events->hasPages())
-            <div class="border-t border-zinc-100 px-5 py-3 dark:border-zinc-800">{{ $events->links() }}</div>
-        @endif
+        <x-table-pagination
+            :paginator="$events"
+            :per-page-options="$this->perPageOptions()"
+            item-label="log"
+        />
     </div>
 
     @if ($evaluationModeEnabled)

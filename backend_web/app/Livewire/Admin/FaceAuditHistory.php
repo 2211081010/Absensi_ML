@@ -4,18 +4,18 @@ namespace App\Livewire\Admin;
 
 use App\Enums\AuditAction;
 use App\Enums\FaceStatus;
+use App\Livewire\Concerns\WithTablePagination;
 use App\Models\FaceTemplate;
 use App\Models\User;
 use App\Services\AuditLogger;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
-use Livewire\WithPagination;
 
 #[Layout('layouts.app')]
 class FaceAuditHistory extends Component
 {
-    use WithPagination;
+    use WithTablePagination;
 
     public string $search = '';
 
@@ -98,26 +98,27 @@ class FaceAuditHistory extends Component
 
     public function render()
     {
-        $templates = FaceTemplate::query()
-            ->with(['user', 'samples'])
-            ->when($this->search !== '', function ($query): void {
-                $term = '%'.mb_strtolower(trim($this->search)).'%';
-                $query->whereHas('user', function ($q) use ($term): void {
-                    $q->whereRaw('LOWER(name) LIKE ?', [$term])
-                        ->orWhereRaw("LOWER(COALESCE(employee_number, '')) LIKE ?", [$term]);
-                });
-            })
-            ->when($this->modeFilter !== '', function ($query): void {
-                $query->where('enroll_mode', $this->modeFilter);
-            })
-            ->when($this->statusFilter === 'active', function ($query): void {
-                $query->where('is_active', true);
-            })
-            ->when($this->statusFilter === 'archived', function ($query): void {
-                $query->where('is_active', false);
-            })
-            ->orderByDesc('id')
-            ->paginate(10);
+        $templates = $this->paginateQuery(
+            FaceTemplate::query()
+                ->with(['user', 'samples'])
+                ->when($this->search !== '', function ($query): void {
+                    $term = '%'.mb_strtolower(trim($this->search)).'%';
+                    $query->whereHas('user', function ($q) use ($term): void {
+                        $q->whereRaw('LOWER(name) LIKE ?', [$term])
+                            ->orWhereRaw("LOWER(COALESCE(employee_number, '')) LIKE ?", [$term]);
+                    });
+                })
+                ->when($this->modeFilter !== '', function ($query): void {
+                    $query->where('enroll_mode', $this->modeFilter);
+                })
+                ->when($this->statusFilter === 'active', function ($query): void {
+                    $query->where('is_active', true);
+                })
+                ->when($this->statusFilter === 'archived', function ($query): void {
+                    $query->where('is_active', false);
+                })
+                ->orderByDesc('id')
+        );
 
         return view('livewire.admin.face-audit-history', [
             'templates' => $templates,

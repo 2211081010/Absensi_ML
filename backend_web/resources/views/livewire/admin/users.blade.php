@@ -33,7 +33,7 @@
         </div>
     </div>
 
-    <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+    <div data-table-card class="scroll-mt-4 rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 p-4 dark:border-zinc-800">
             <div class="flex flex-wrap items-center gap-3">
                 <div class="w-full sm:w-72">
@@ -80,7 +80,11 @@
                         <th class="px-5 py-3 text-right">Aksi</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-zinc-100 bg-white dark:divide-zinc-800 dark:bg-zinc-900">
+                <tbody
+                    class="divide-y divide-zinc-100 bg-white transition-opacity dark:divide-zinc-800 dark:bg-zinc-900"
+                    wire:loading.class="opacity-50 pointer-events-none"
+                    wire:target="search,roleFilter,faceStatusFilter,resetFilters,previousPage,nextPage,gotoPage,setPage,perPage"
+                >
                     @forelse ($users as $user)
                         @php
                             $roleName = $user->getRoleNames()->first() ?? 'employee';
@@ -160,9 +164,11 @@
             </table>
         </div>
 
-        @if ($users->hasPages())
-            <div class="border-t border-zinc-100 px-5 py-3 dark:border-zinc-800">{{ $users->links() }}</div>
-        @endif
+        <x-table-pagination
+            :paginator="$users"
+            :per-page-options="$this->perPageOptions()"
+            item-label="karyawan"
+        />
     </div>
 
     <flux:modal wire:model="showForm" class="w-full max-w-xl">

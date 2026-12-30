@@ -2,18 +2,22 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\WithTablePagination;
 use App\Services\AttendanceReportService;
 use Carbon\CarbonImmutable;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
-use Livewire\WithPagination;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 #[Layout('layouts.app')]
 class Reports extends Component
 {
-    use WithPagination;
+    use WithTablePagination;
+
+    protected function defaultPerPage(): int
+    {
+        return 25;
+    }
 
     public string $dateFrom = '';
 
@@ -122,16 +126,7 @@ class Reports extends Component
         [$from, $to, $rangeClamped] = $this->resolvedDateRange();
         $report = $reportService->buildDailyReport($from, $to, $this->search, $this->statusFilter);
 
-        $perPage = 15;
-        $page = $this->getPage();
-        $allRows = $report['rows'];
-        $paginatedRows = new LengthAwarePaginator(
-            $allRows->forPage($page, $perPage)->values(),
-            $allRows->count(),
-            $perPage,
-            $page,
-            ['path' => request()->url(), 'query' => request()->query()],
-        );
+        $paginatedRows = $this->paginateCollection($report['rows']);
 
         return view('livewire.admin.reports', [
             'rows' => $paginatedRows,

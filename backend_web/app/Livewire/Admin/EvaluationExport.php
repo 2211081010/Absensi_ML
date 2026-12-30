@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\WithTablePagination;
 use App\Models\EvaluationLog;
 use App\Models\User;
 use App\Services\EvaluationCleanupService;
@@ -11,13 +12,17 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
-use Livewire\WithPagination;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 #[Layout('layouts.app')]
 class EvaluationExport extends Component
 {
-    use WithPagination;
+    use WithTablePagination;
+
+    protected function defaultPerPage(): int
+    {
+        return 25;
+    }
 
     public string $dateFrom = '';
 
@@ -156,12 +161,16 @@ class EvaluationExport extends Component
             reason: $this->deleteReason ?: null,
         );
 
+        $wasSingle = $this->deleteScope === EvaluationCleanupService::SCOPE_SINGLE;
         $this->showDeleteModal = false;
         $this->deletingLogId = null;
         $this->deleteConfirmText = '';
         $this->deleteReason = '';
         $this->resetValidation();
-        $this->resetPage();
+
+        if (! $wasSingle) {
+            $this->resetPage();
+        }
 
         if ($result['deleted_logs'] === 0 && $result['deleted_events'] === 0) {
             session()->flash('status', 'Tidak ada data evaluasi yang cocok untuk dihapus.');
@@ -246,16 +255,16 @@ class EvaluationExport extends Component
             mode: $this->modeFilter ?: null,
         );
 
-        $events = $exporter->filteredQuery(
-            from: $this->dateFrom ?: null,
-            to: $this->dateTo ?: null,
-            userId: $uid,
-            decision: $this->decisionFilter ?: null,
-            testLabel: $this->testLabelFilter ?: null,
-            mode: $this->modeFilter ?: null,
-        )
-            ->reorder('id', 'desc')
-            ->paginate(15);
+        $events = $this->paginateQuery(
+            $exporter->filteredQuery(
+                from: $this->dateFrom ?: null,
+                to: $this->dateTo ?: null,
+                userId: $uid,
+                decision: $this->decisionFilter ?: null,
+                testLabel: $this->testLabelFilter ?: null,
+                mode: $this->modeFilter ?: null,
+            )->reorder('id', 'desc')
+        );
 
         $testLabels = EvaluationLog::query()
             ->whereNotNull('test_label')

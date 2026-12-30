@@ -3,16 +3,16 @@
 namespace App\Livewire\Admin;
 
 use App\Enums\FaceStatus;
+use App\Livewire\Concerns\WithTablePagination;
 use App\Models\User;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
-use Livewire\WithPagination;
 
 #[Layout('layouts.app')]
 class Users extends Component
 {
-    use WithPagination;
+    use WithTablePagination;
 
     public string $search = '';
 
@@ -174,24 +174,25 @@ class Users extends Component
 
     public function render()
     {
-        $users = User::query()
-            ->with('roles')
-            ->when($this->search !== '', function ($query): void {
-                $term = '%'.mb_strtolower(trim($this->search)).'%';
-                $query->where(function ($sub) use ($term): void {
-                    $sub->whereRaw('LOWER(name) LIKE ?', [$term])
-                        ->orWhereRaw('LOWER(email) LIKE ?', [$term])
-                        ->orWhereRaw("LOWER(COALESCE(employee_number, '')) LIKE ?", [$term]);
-                });
-            })
-            ->when($this->roleFilter !== '', function ($query): void {
-                $query->role($this->roleFilter);
-            })
-            ->when($this->faceStatusFilter !== '', function ($query): void {
-                $query->where('face_status', $this->faceStatusFilter);
-            })
-            ->orderByDesc('id')
-            ->paginate(10);
+        $users = $this->paginateQuery(
+            User::query()
+                ->with('roles')
+                ->when($this->search !== '', function ($query): void {
+                    $term = '%'.mb_strtolower(trim($this->search)).'%';
+                    $query->where(function ($sub) use ($term): void {
+                        $sub->whereRaw('LOWER(name) LIKE ?', [$term])
+                            ->orWhereRaw('LOWER(email) LIKE ?', [$term])
+                            ->orWhereRaw("LOWER(COALESCE(employee_number, '')) LIKE ?", [$term]);
+                    });
+                })
+                ->when($this->roleFilter !== '', function ($query): void {
+                    $query->role($this->roleFilter);
+                })
+                ->when($this->faceStatusFilter !== '', function ($query): void {
+                    $query->where('face_status', $this->faceStatusFilter);
+                })
+                ->orderByDesc('id')
+        );
 
         $stats = [
             'total' => User::query()->count(),
